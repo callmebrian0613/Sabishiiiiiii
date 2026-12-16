@@ -1,0 +1,62 @@
+import type { Equipment, ExerciseKind, Level, Mechanic, MuscleGroup } from "@prisma/client";
+
+// Nhãn tiếng Việt cho các enum trong schema — dùng chung cho filter, badge, detail.
+
+export const MUSCLE_LABEL: Record<MuscleGroup, string> = {
+  CHEST: "Ngực",
+  BACK: "Lưng",
+  SHOULDERS: "Vai",
+  BICEPS: "Tay trước",
+  TRICEPS: "Tay sau",
+  QUADS: "Đùi trước",
+  HAMSTRINGS: "Đùi sau",
+  GLUTES: "Mông",
+  CALVES: "Bắp chân",
+  ABS: "Bụng",
+  FOREARMS: "Cẳng tay",
+  TRAPS: "Cầu vai",
+  FULL_BODY: "Toàn thân",
+  CARDIO: "Cardio",
+};
+
+export const LEVEL_LABEL: Record<Level, string> = {
+  BEGINNER: "Người mới",
+  INTERMEDIATE: "Trung bình",
+  ADVANCED: "Nâng cao",
+};
+
+export const EQUIPMENT_LABEL: Record<Equipment, string> = {
+  BARBELL: "Thanh đòn",
+  DUMBBELL: "Tạ đơn",
+  MACHINE: "Máy",
+  CABLE: "Cáp",
+  BODYWEIGHT: "Tay không",
+  KETTLEBELL: "Tạ ấm",
+  BAND: "Dây kháng lực",
+  TREADMILL: "Máy chạy bộ",
+  STATIONARY_BIKE: "Xe đạp tập",
+  ELLIPTICAL: "Máy elliptical",
+  ROWING_MACHINE: "Máy chèo thuyền",
+  STAIR_CLIMBER: "Máy leo cầu thang",
+  JUMP_ROPE: "Dây nhảy",
+  OUTDOOR: "Ngoài trời",
+  OTHER: "Khác",
+};
+
+export const MECHANIC_LABEL: Record<Mechanic, string> = {
+  COMPOUND: "Đa khớp",
+  ISOLATION: "Đơn khớp",
+};
+
+export const KIND_LABEL: Record<ExerciseKind, string> = {
+  STRENGTH: "Sức mạnh",
+  CARDIO: "Cardio",
+  STRETCHING: "Giãn cơ",
+  PLYOMETRIC: "Bật nhảy",
+  STRONGMAN: "Strongman",
+};
+
+/** Tên hiển thị: ưu tiên tên tiếng Việt nếu có. */
+export function displayName(ex: { name: string; nameVi: string | null }) {
+  return ex.nameVi ?? ex.name;
+}

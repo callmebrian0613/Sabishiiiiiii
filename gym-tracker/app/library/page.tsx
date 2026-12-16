@@ -1,0 +1,99 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { ExerciseCard } from "@/components/library/exercise-card";
+import { FilterBar } from "@/components/library/filter-bar";
+import { getLibraryPage, parseLibraryFilters } from "@/lib/exercises";
+
+export const metadata: Metadata = { title: "Thư viện bài tập · Gym Tracker" };
+
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+// AC-3: /library — grid cards + filter nhóm cơ / level / equipment / mechanic / kind
+export default function LibraryPage({ searchParams }: { searchParams: SearchParams }) {
+  return (
+    <main className="mx-auto max-w-[480px] space-y-4 px-4 pt-4">
+      <h1 className="text-base font-semibold text-gray-900">Thư viện bài tập</h1>
+
+      <Suspense fallback={<div className="h-[164px]" />}>
+        <FilterBar />
+      </Suspense>
+
+      <Suspense fallback={<GridSkeleton />}>
+        <Results searchParams={searchParams} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function Results({ searchParams }: { searchParams: SearchParams }) {
+  const sp = await searchParams;
+  const filters = parseLibraryFilters(sp);
+  const { total, items, page, pageCount } = await getLibraryPage(filters);
+
+  if (total === 0) {
+    return (
+      <div className="rounded-lg border border-gray-100 bg-white p-6 text-center">
+        <p className="text-sm text-gray-800">Không có bài tập nào khớp bộ lọc.</p>
+        <Link href="/library" className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-primary">
+          Xóa tất cả bộ lọc
+        </Link>
+      </div>
+    );
+  }
+
+  const hrefFor = (p: number) => {
+    const next = new URLSearchParams();
+    for (const [k, v] of Object.entries(sp)) if (typeof v === "string" && k !== "page") next.set(k, v);
+    if (p > 1) next.set("page", String(p));
+    const qs = next.toString();
+    return qs ? `/library?${qs}` : "/library";
+  };
+
+  return (
+    <section aria-label="Kết quả" className="space-y-3">
+      <p className="text-[13px] text-gray-600">{total} bài tập</p>
+
+      <ul className="grid grid-cols-2 gap-3">
+        {items.map((ex) => (
+          <li key={ex.slug} className="flex">
+            <ExerciseCard ex={ex} />
+          </li>
+        ))}
+      </ul>
+
+      {pageCount > 1 && (
+        <nav aria-label="Phân trang" className="flex items-center justify-between py-2">
+          <PageLink href={page > 1 ? hrefFor(page - 1) : undefined}>← Trước</PageLink>
+          <span className="text-[13px] text-gray-600">
+            Trang {page} / {pageCount}
+          </span>
+          <PageLink href={page < pageCount ? hrefFor(page + 1) : undefined}>Sau →</PageLink>
+        </nav>
+      )}
+    </section>
+  );
+}
+
+function PageLink({ href, children }: { href?: string; children: React.ReactNode }) {
+  const cls = "inline-flex min-h-11 items-center rounded-md border px-4 text-sm font-medium";
+  return href ? (
+    <Link href={href} className={`${cls} border-primary text-primary`}>
+      {children}
+    </Link>
+  ) : (
+    <span aria-disabled className={`${cls} border-gray-100 text-gray-400`}>
+      {children}
+    </span>
+  );
+}
+
+function GridSkeleton() {
+  return (
+    <div className="grid grid-cols-2 gap-3" aria-hidden>
+      {Array.from({ length: 6 }, (_, i) => (
+        <div key={i} className="h-[230px] animate-pulse rounded-lg bg-gray-100" />
+      ))}
+    </div>
+  );
+}
