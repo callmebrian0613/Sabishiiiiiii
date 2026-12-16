@@ -10,6 +10,19 @@ export function mondayOfThisWeek(now = new Date()): Date {
   return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() - offset));
 }
 
+/** Ngày hôm nay (giờ local) dạng ngày thuần cho cột @db.Date — cùng lý do với mondayOfThisWeek. */
+export function todayDateOnly(now = new Date()): Date {
+  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+}
+
+/**
+ * Thời gian nghỉ giữa set (STRENGTH) — 3 tầng ưu tiên theo tech-plan:
+ * PlanExercise.targetRestSec → ExerciseLibrary.defaultRestSec → User.defaultRestSec
+ */
+export function resolveRestSec(planRest: number | null | undefined, libraryRest: number | null | undefined, userRest: number) {
+  return planRest ?? libraryRest ?? userRest;
+}
+
 /** getDay() của JS (0=CN) → dayOfWeek trong DB (1=T2 … 7=CN). */
 export function todayDayOfWeek(now = new Date()): number {
   return now.getDay() === 0 ? 7 : now.getDay();

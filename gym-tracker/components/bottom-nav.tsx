@@ -8,7 +8,7 @@ const TABS = [
   {
     href: "/",
     label: "Hôm nay",
-    match: (p: string) => p === "/" || ["/plan", "/templates", "/onboarding"].some((s) => p.startsWith(s)),
+    match: (p: string) => p === "/" || ["/plan", "/templates", "/onboarding", "/session"].some((s) => p.startsWith(s)),
     icon: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
   },
   {

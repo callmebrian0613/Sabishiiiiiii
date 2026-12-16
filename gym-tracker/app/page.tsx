@@ -7,7 +7,8 @@ import { Suspense } from "react";
 import { Chip } from "@/components/chip";
 import { formatTarget } from "@/lib/format";
 import { MUSCLE_LABEL, WEEKDAY_FULL, displayName } from "@/lib/labels";
-import { todayDayOfWeek } from "@/lib/plan";
+import { StartSessionButton } from "@/components/session/start-session-button";
+import { todayDateOnly, todayDayOfWeek } from "@/lib/plan";
 import { prisma } from "@/lib/prisma";
 import { CURRENT_USER_ID } from "@/lib/user";
 
@@ -65,6 +66,16 @@ async function Today() {
   const day = plan.planDays[0];
   const isRest = !day || day.restDay;
 
+  // Buổi tập hôm nay của ngày này (nếu có): đang dở → "Tiếp tục", xong → "Đã hoàn thành"
+  const todaySession =
+    day && !isRest
+      ? await prisma.workoutSession.findFirst({
+          where: { userId: CURRENT_USER_ID, planDayId: day.id, date: todayDateOnly(now) },
+          orderBy: { createdAt: "desc" },
+          include: { _count: { select: { sets: true } } },
+        })
+      : null;
+
   return (
     <>
       <header>
@@ -121,6 +132,26 @@ async function Today() {
               </li>
             ))}
           </ul>
+          {day.exercises.length > 0 && (
+            <div className="border-t border-gray-100 p-4">
+              {todaySession?.endedAt ? (
+                <div className="flex items-center justify-between gap-3">
+                  <Chip tone="success">✓ Đã hoàn thành · {todaySession._count.sets} set</Chip>
+                  <Link
+                    href={`/session/${todaySession.id}`}
+                    className="inline-flex min-h-11 items-center text-sm font-medium text-primary"
+                  >
+                    Xem lại
+                  </Link>
+                </div>
+              ) : (
+                <StartSessionButton
+                  planDayId={day.id}
+                  resume={todaySession ? `Tiếp tục buổi tập · ${todaySession._count.sets} set` : undefined}
+                />
+              )}
+            </div>
+          )}
         </section>
       )}
 
