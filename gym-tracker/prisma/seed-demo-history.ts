@@ -3,10 +3,15 @@
 //
 //   npm run seed:demo                         → 1/12 đến hôm qua (mặc định)
 //   npm run seed:demo -- --from 2026-12-01 --to 2026-12-15
-//   npm run seed:demo -- --clear              → xóa toàn bộ dữ liệu demo
+//   npm run seed:demo -- --clear              → xóa toàn bộ buổi tập demo
+//   npm run seed:demo -- --with-body          → thêm cân nặng / số đo / calo giả cho cùng khoảng ngày
+//   npm run seed:demo -- --clear-body --from 2026-12-01 --to 2026-12-15
+//                                             → xóa MỌI chỉ số cơ thể + calo trong khoảng đó (kể cả dữ liệu thật!)
 //
 // Mọi buổi tạo ra có notes = "demo-data" → xóa được mà không đụng dữ liệu thật.
 // Chạy lại sẽ xóa demo cũ trước rồi tạo mới. Không tạo buổi vào ngày đã có buổi tập thật.
+// Chỉ số cơ thể không có cột ghi chú để đánh dấu demo → --with-body chỉ ghi vào ngày CHƯA có dữ liệu,
+// còn --clear-body xóa theo khoảng ngày (bắt buộc truyền --from/--to).
 
 import { PrismaClient } from "@prisma/client";
 
@@ -72,9 +77,75 @@ async function clear() {
   return r.count;
 }
 
+const utc = (s: string) => {
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d));
+};
+
+/**
+ * Cân nặng / số đo / calo giả theo mục tiêu tăng cơ: cân tăng ~0.2kg/tuần (dao động ngày ±0.3),
+ * cân ~75% số ngày, đo vòng mỗi Thứ 2, ghi calo ~85% số ngày (ngày tập dư ~250kcal).
+ */
+async function seedBody(from: string, to: string, trainingDow: Set<number>) {
+  const rand = rng(424242);
+  const start = utc(from);
+  const end = utc(to);
+  let w = 0;
+  let c = 0;
+  for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+    const i = Math.round((d.getTime() - start.getTime()) / 86400000);
+    const dow = d.getUTCDay() === 0 ? 7 : d.getUTCDay();
+    const key = { userId_date: { userId: USER, date: new Date(d) } };
+
+    const weigh = rand() < 0.75 || i === 0;
+    const measure = dow === 1 || i === 0;
+    if ((weigh || measure) && !(await prisma.bodyMetric.findUnique({ where: key }))) {
+      const r1 = (v: number) => Math.round(v * 10) / 10;
+      await prisma.bodyMetric.create({
+        data: {
+          userId: USER,
+          date: new Date(d),
+          weightKg: weigh ? r1(72.4 + 0.03 * i + (rand() - 0.5) * 0.6) : null,
+          ...(measure && {
+            chestCm: r1(99.5 + 0.04 * i + (rand() - 0.5) * 0.3),
+            waistCm: r1(81 + (rand() - 0.5) * 0.4),
+            armCm: r1(35.2 + 0.025 * i + (rand() - 0.5) * 0.2),
+            thighCm: r1(56.5 + 0.02 * i + (rand() - 0.5) * 0.2),
+            calfCm: r1(37.2 + (rand() - 0.5) * 0.2),
+          }),
+        },
+      });
+      w++;
+    }
+
+    if (rand() < 0.85 && !(await prisma.dailyCalorie.findUnique({ where: key }))) {
+      const train = trainingDow.has(dow);
+      const out = Math.round((train ? 2550 : 2200) + rand() * 200);
+      const surplus = train ? 150 + rand() * 250 : -100 + rand() * 250;
+      await prisma.dailyCalorie.create({
+        data: { userId: USER, date: new Date(d), caloriesOut: out, caloriesIn: Math.round((out + surplus) / 10) * 10 },
+      });
+      c++;
+    }
+  }
+  console.log(`✓ Chỉ số cơ thể: ${w} ngày cân/đo, ${c} ngày calo (${from} → ${to})`);
+}
+
 async function main() {
   if (process.argv.includes("--clear")) {
     console.log(`🧹 Đã xóa ${await clear()} buổi demo`);
+    return;
+  }
+  if (process.argv.includes("--clear-body")) {
+    const from = arg("from");
+    const to = arg("to");
+    if (!from || !to) throw new Error("--clear-body cần --from YYYY-MM-DD --to YYYY-MM-DD (xóa cả dữ liệu thật trong khoảng!)");
+    const range = { userId: USER, date: { gte: utc(from), lte: utc(to) } };
+    const [b, k] = await prisma.$transaction([
+      prisma.bodyMetric.deleteMany({ where: range }),
+      prisma.dailyCalorie.deleteMany({ where: range }),
+    ]);
+    console.log(`🧹 Đã xóa ${b.count} ngày chỉ số cơ thể, ${k.count} ngày calo (${from} → ${to})`);
     return;
   }
 
@@ -217,6 +288,10 @@ async function main() {
     console.log(`  ✓ ${dateOnly.toISOString().slice(0, 10)} ${day.label ?? ""} — ${sets.length} set`);
   }
   console.log(`✓ Tạo ${made} buổi demo (${from} → ${to}), bỏ ${skipped} buổi cho giống thật`);
+
+  if (process.argv.includes("--with-body")) {
+    await seedBody(from, to, new Set(plan.planDays.filter((p) => !p.restDay).map((p) => p.dayOfWeek)));
+  }
 }
 
 main()
