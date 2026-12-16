@@ -6,7 +6,7 @@ import { Chip } from "@/components/chip";
 import { formatPace } from "@/lib/format";
 import { WEEKDAY_SHORT } from "@/lib/labels";
 import { prisma } from "@/lib/prisma";
-import { formatMinutes, formatVolume, sessionStats, totals, type SessionStats } from "@/lib/session-stats";
+import { formatMinutes, sessionStats, totals, type SessionStats } from "@/lib/session-stats";
 import { CURRENT_USER_ID } from "@/lib/user";
 
 export const metadata: Metadata = { title: "Lịch sử · Gym Tracker" };
@@ -110,6 +110,12 @@ async function History({ searchParams }: { searchParams: SearchParams }) {
   const todayUtc = utcDay(thisY, thisM, now.getDate());
   const byDay = new Map<number, (typeof monthRows)[number][]>();
   for (const s of monthRows) byDay.set(s.date.getUTCDate(), [...(byDay.get(s.date.getUTCDate()) ?? []), s]);
+  const isMissed = (d: number) => {
+    const date = utcDay(y, m, d);
+    const dow = date.getUTCDay() === 0 ? 7 : date.getUTCDay();
+    return !byDay.get(d)?.length && date < todayUtc && trainingDow.has(dow) && !!first && date >= first.date;
+  };
+  const missedCount = Array.from({ length: daysInMonth }, (_, i) => i + 1).filter(isMissed).length;
 
   return (
     <div className="space-y-4">
@@ -149,7 +155,7 @@ async function History({ searchParams }: { searchParams: SearchParams }) {
         )}
       </nav>
 
-      <MonthStats now={monthStats} prev={prevStats} prevLabel={`tháng ${prev.m}`} />
+      <MonthStats now={monthStats} prev={prevStats} prevLabel={`tháng ${prev.m}`} missed={missedCount} />
 
       {/* Lịch */}
       <section aria-label={`Lịch tập tháng ${m}/${y}`} className="rounded-lg border border-gray-100 bg-white p-3">
@@ -168,14 +174,11 @@ async function History({ searchParams }: { searchParams: SearchParams }) {
           {Array.from({ length: daysInMonth }, (_, i) => {
             const d = i + 1;
             const date = utcDay(y, m, d);
-            const dow = date.getUTCDay() === 0 ? 7 : date.getUTCDay();
             const sessions = byDay.get(d) ?? [];
             const done = sessions.find((s) => s.endedAt);
             const open = sessions.find((s) => !s.endedAt);
             const isToday = date.getTime() === todayUtc.getTime();
-            const isPast = date < todayUtc;
-            const missed =
-              !sessions.length && isPast && trainingDow.has(dow) && !!first && date >= first.date;
+            const missed = isMissed(d);
 
             const label = `Ngày ${d}/${m}${done ? ": đã tập" : open ? ": đang tập" : missed ? ": bỏ lỡ" : isToday ? ": hôm nay" : ""}`;
             const circle = done
@@ -269,10 +272,12 @@ function MonthStats({
   now,
   prev,
   prevLabel,
+  missed,
 }: {
   now: ReturnType<typeof totals>;
   prev: ReturnType<typeof totals>;
   prevLabel: string;
+  missed: number;
 }) {
   const diff = now.sessions - prev.sessions;
   const km = (m: number) => (m ? `${+(m / 1000).toFixed(1)} km` : "—");
@@ -287,7 +292,7 @@ function MonthStats({
       <dl className="grid grid-cols-2 gap-3">
         <Stat label="Buổi đã tập" value={String(now.sessions)} sub={`${prevLabel}: ${prev.sessions}`} />
         <Stat label="Thời gian" value={formatMinutes(now.minutes)} sub={`${prevLabel}: ${formatMinutes(prev.minutes)}`} />
-        <Stat label="Khối lượng tạ" value={formatVolume(now.volumeKg)} sub={`${prevLabel}: ${formatVolume(prev.volumeKg)}`} />
+        <Stat label="Ngày bỏ lỡ" value={String(missed)} sub="ngày tập theo plan mà không tập" />
         <Stat label="Cardio" value={km(now.cardioM)} sub={`${prevLabel}: ${km(prev.cardioM)}`} />
       </dl>
     </section>
@@ -330,7 +335,6 @@ function SessionItem({
   const parts = [
     stats.minutes != null && formatMinutes(stats.minutes),
     stats.strengthSets > 0 && `${stats.strengthSets} set`,
-    stats.volumeKg > 0 && formatVolume(stats.volumeKg),
     stats.cardioM > 0 && `${+(stats.cardioM / 1000).toFixed(1)} km · ${formatPace(stats.cardioPace)}`,
     stats.cardioM === 0 && stats.cardioSec > 0 && `cardio ${Math.round(stats.cardioSec / 60)} phút`,
   ].filter(Boolean);
