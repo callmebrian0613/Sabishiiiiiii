@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ExerciseCard } from "@/components/library/exercise-card";
 import { FilterBar } from "@/components/library/filter-bar";
-import { getLibraryPage, parseLibraryFilters } from "@/lib/exercises";
+import { connection } from "next/server";
+import { getLibraryFacets, getLibraryPage, parseLibraryFilters } from "@/lib/exercises";
 
 export const metadata: Metadata = { title: "Thư viện bài tập · Gym Tracker" };
 
@@ -27,8 +28,8 @@ export default function LibraryPage({ searchParams }: { searchParams: SearchPara
         </Link>
       </div>
 
-      <Suspense fallback={<div className="h-[164px]" />}>
-        <FilterBar />
+      <Suspense fallback={<div className="h-[72px]" />}>
+        <FilterBarWithFacets />
       </Suspense>
 
       <Suspense fallback={<GridSkeleton />}>
@@ -36,6 +37,11 @@ export default function LibraryPage({ searchParams }: { searchParams: SearchPara
       </Suspense>
     </main>
   );
+}
+
+async function FilterBarWithFacets() {
+  await connection();
+  return <FilterBar facets={await getLibraryFacets()} />;
 }
 
 async function Results({ searchParams }: { searchParams: SearchParams }) {
@@ -68,9 +74,9 @@ async function Results({ searchParams }: { searchParams: SearchParams }) {
 
       {/* auto-rows-fr: mọi hàng cao bằng nhau; min-w-0: ô không bị nội dung dài đẩy rộng */}
       <ul className="grid grid-cols-2 auto-rows-fr gap-3">
-        {items.map((ex) => (
+        {items.map((ex, i) => (
           <li key={ex.slug} className="min-w-0">
-            <ExerciseCard ex={ex} />
+            <ExerciseCard ex={ex} eager={i < 2} />
           </li>
         ))}
       </ul>

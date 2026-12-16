@@ -88,6 +88,33 @@ export type ExerciseSearchItem = {
   image: string | null;
 };
 
+/** Các giá trị filter thực sự có bài — để ẩn lựa chọn rỗng (vd nhóm cơ "Toàn thân" = 0 bài). */
+export type LibraryFacets = {
+  muscle: MuscleGroup[];
+  equipment: Equipment[];
+  kind: ExerciseKind[];
+  level: Level[];
+  mechanic: Mechanic[];
+};
+
+export async function getLibraryFacets(): Promise<LibraryFacets> {
+  const [m, e, k, l, mech] = await Promise.all([
+    prisma.exerciseLibrary.groupBy({ by: ["primaryMuscle"] }),
+    prisma.exerciseLibrary.groupBy({ by: ["equipment"] }),
+    prisma.exerciseLibrary.groupBy({ by: ["kind"] }),
+    prisma.exerciseLibrary.groupBy({ by: ["level"] }),
+    prisma.exerciseLibrary.groupBy({ by: ["mechanic"] }),
+  ]);
+  return {
+    // Cardio lọc theo "Loại bài" (34 bài) thay vì nhóm cơ (chỉ 9 bài custom) → bỏ khỏi lưới nhóm cơ
+    muscle: m.map((x) => x.primaryMuscle).filter((v) => v !== "CARDIO"),
+    equipment: e.map((x) => x.equipment),
+    kind: k.map((x) => x.kind),
+    level: l.map((x) => x.level),
+    mechanic: mech.map((x) => x.mechanic).filter((v): v is Mechanic => v != null),
+  };
+}
+
 export function getExerciseBySlug(slug: string) {
   return prisma.exerciseLibrary.findUnique({ where: { slug } });
 }

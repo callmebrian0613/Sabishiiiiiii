@@ -97,8 +97,9 @@ function ExercisePicker({ planDayId, dayName, onClose }: { planDayId: string; da
         </button>
       </header>
 
-      <div className="space-y-3 border-b border-gray-100 bg-white px-4 py-3">
-        <div>
+      {/* Tìm + nhóm cơ trên 1 hàng — không còn hàng chip phải kéo ngang */}
+      <div className="grid grid-cols-[1fr_9rem] gap-2 border-b border-gray-100 bg-white px-4 py-3">
+        <div className="min-w-0">
           <label htmlFor="picker-search" className="mb-1.5 block text-[13px] font-medium text-gray-700">
             Tìm theo tên
           </label>
@@ -115,25 +116,28 @@ function ExercisePicker({ planDayId, dayName, onClose }: { planDayId: string; da
             className="min-h-11 w-full rounded-md border border-gray-200 bg-white px-3 text-base text-gray-800 focus:border-primary-400 focus:outline-none"
           />
         </div>
-        <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none]">
-          <div className="flex w-max gap-2" role="group" aria-label="Lọc theo nhóm cơ">
-            {[[null, "Tất cả"] as [string | null, string], ...FILTERS].map(([k, l]) => (
-              <button
-                key={k ?? "all"}
-                type="button"
-                aria-pressed={filter === k}
-                onClick={() => {
-                  setFilter(k);
-                  setPage(1);
-                }}
-                className={`min-h-11 whitespace-nowrap rounded-full border px-4 text-sm font-medium ${
-                  filter === k ? "border-primary bg-primary text-white" : "border-gray-200 bg-white text-gray-700"
-                }`}
-              >
+        <div>
+          <label htmlFor="picker-muscle" className="mb-1.5 block text-[13px] font-medium text-gray-700">
+            Nhóm cơ
+          </label>
+          <select
+            id="picker-muscle"
+            value={filter ?? ""}
+            onChange={(e) => {
+              setFilter(e.target.value || null);
+              setPage(1);
+            }}
+            className={`min-h-11 w-full rounded-md border px-2 text-base focus:border-primary-400 focus:outline-none ${
+              filter ? "border-primary bg-primary-0 text-primary" : "border-gray-200 bg-white text-gray-800"
+            }`}
+          >
+            <option value="">Tất cả</option>
+            {FILTERS.map(([k, l]) => (
+              <option key={k} value={k}>
                 {l}
-              </button>
+              </option>
             ))}
-          </div>
+          </select>
         </div>
       </div>
 

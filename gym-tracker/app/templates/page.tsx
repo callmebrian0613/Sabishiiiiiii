@@ -127,8 +127,8 @@ function FilterRow({
   return (
     <div>
       <p className="mb-1.5 text-[13px] font-medium text-gray-700">{label}</p>
-      <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none]">
-        <div className="flex w-max gap-2">
+      <div>
+        <div className="flex flex-wrap gap-2">
           <Link href={href(param)} replace scroll={false} aria-current={!current || undefined} className={chip(!current)}>
             Tất cả
           </Link>

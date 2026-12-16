@@ -9,7 +9,7 @@ import { EQUIPMENT_LABEL, LEVEL_LABEL, MUSCLE_LABEL, displayName } from "@/lib/l
  * - h-full w-full: lấp đầy ô lưới (trước đây thẻ co theo nội dung → tên ngắn thì thẻ hẹp)
  * - tên giữ chỗ cố định 2 dòng, chip 1 dòng (dài thì cắt "…") → chiều cao không đổi theo nội dung
  */
-export function ExerciseCard({ ex }: { ex: LibraryItem }) {
+export function ExerciseCard({ ex, eager = false }: { ex: LibraryItem; eager?: boolean }) {
   const name = displayName(ex);
   const img = ex.images[0];
   const equipment = EQUIPMENT_LABEL[ex.equipment];
@@ -21,7 +21,14 @@ export function ExerciseCard({ ex }: { ex: LibraryItem }) {
     >
       <div className="relative aspect-[4/3] w-full shrink-0 bg-gray-50">
         {img ? (
-          <Image src={img} alt={name} fill sizes="(max-width: 480px) 50vw, 240px" className="object-cover" />
+          <Image
+            src={img}
+            alt={name}
+            fill
+            sizes="(max-width: 480px) 50vw, 240px"
+            loading={eager ? "eager" : "lazy"} // hàng đầu nằm trong màn hình → tải ngay (LCP)
+            className="object-cover"
+          />
         ) : (
           <div className="flex h-full items-center justify-center text-2xl font-semibold text-gray-300" aria-hidden>
             {name.charAt(0)}
