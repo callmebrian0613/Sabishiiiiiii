@@ -5,6 +5,7 @@
 //   npm run seed:demo -- --from 2026-12-01 --to 2026-12-15
 //   npm run seed:demo -- --clear              → xóa toàn bộ buổi tập demo
 //   npm run seed:demo -- --with-body          → thêm cân nặng / số đo / calo giả cho cùng khoảng ngày
+//   npm run seed:demo -- --with-body --start-weight 66.4   → cân nặng demo bắt đầu từ mức này (mặc định 72.4)
 //   npm run seed:demo -- --clear-body --from 2026-12-01 --to 2026-12-15
 //                                             → xóa MỌI chỉ số cơ thể + calo trong khoảng đó (kể cả dữ liệu thật!)
 //
@@ -14,6 +15,7 @@
 // còn --clear-body xóa theo khoảng ngày (bắt buộc truyền --from/--to).
 
 import { PrismaClient } from "@prisma/client";
+import { dayEnergy } from "../lib/energy";
 
 const prisma = new PrismaClient();
 const USER = "default-user";
@@ -86,8 +88,11 @@ const utc = (s: string) => {
  * Cân nặng / số đo / calo giả theo mục tiêu tăng cơ: cân tăng ~0.2kg/tuần (dao động ngày ±0.3),
  * cân ~75% số ngày, đo vòng mỗi Thứ 2, ghi calo đã ăn ~85% số ngày.
  */
-async function seedBody(from: string, to: string, trainingDow: Set<number>) {
+async function seedBody(from: string, to: string, trainingDow: Set<number>, startKg: number) {
   const rand = rng(424242);
+  // Số đo co theo cỡ người (mốc gốc là nam ~72kg); lượng ăn theo công thức ước tính của app nếu hồ sơ đủ
+  const f = Math.sqrt(startKg / 72.4);
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: USER } });
   const start = utc(from);
   const end = utc(to);
   let w = 0;
@@ -105,13 +110,13 @@ async function seedBody(from: string, to: string, trainingDow: Set<number>) {
         data: {
           userId: USER,
           date: new Date(d),
-          weightKg: weigh ? r1(72.4 + 0.03 * i + (rand() - 0.5) * 0.6) : null,
+          weightKg: weigh ? r1(startKg + 0.03 * i + (rand() - 0.5) * 0.6) : null,
           ...(measure && {
-            chestCm: r1(99.5 + 0.04 * i + (rand() - 0.5) * 0.3),
-            waistCm: r1(81 + (rand() - 0.5) * 0.4),
-            armCm: r1(35.2 + 0.025 * i + (rand() - 0.5) * 0.2),
-            thighCm: r1(56.5 + 0.02 * i + (rand() - 0.5) * 0.2),
-            calfCm: r1(37.2 + (rand() - 0.5) * 0.2),
+            chestCm: r1(99.5 * f + 0.04 * i + (rand() - 0.5) * 0.3),
+            waistCm: r1(81 * f + (rand() - 0.5) * 0.4),
+            armCm: r1(35.2 * f + 0.025 * i + (rand() - 0.5) * 0.2),
+            thighCm: r1(56.5 * f + 0.02 * i + (rand() - 0.5) * 0.2),
+            calfCm: r1(37.2 * f + (rand() - 0.5) * 0.2),
           }),
         },
       });
@@ -121,7 +126,9 @@ async function seedBody(from: string, to: string, trainingDow: Set<number>) {
     if (rand() < 0.85 && !(await prisma.dailyCalorie.findUnique({ where: key }))) {
       // Chỉ ghi "đã ăn" — calo đốt do app tự ước tính (caloriesOut chỉ dành cho số từ đồng hồ thông minh)
       const train = trainingDow.has(dow);
-      const eaten = (train ? 2400 : 2050) + rand() * 300; // ≈ mức đốt ước tính (nam ~73kg, ít vận động) + ~250
+      const est = dayEnergy(user, startKg + 0.03 * i, null, []); // phần cơ thể (chưa tính buổi tập)
+      const base = est?.base ?? 2050 * f * f;
+      const eaten = base + (train ? 300 : 0) + 150 + rand() * 200; // ≈ mức đốt ước tính + ~250 (tăng cơ)
       await prisma.dailyCalorie.create({
         data: { userId: USER, date: new Date(d), caloriesIn: Math.round(eaten / 10) * 10 },
       });
@@ -290,7 +297,9 @@ async function main() {
   console.log(`✓ Tạo ${made} buổi demo (${from} → ${to}), bỏ ${skipped} buổi cho giống thật`);
 
   if (process.argv.includes("--with-body")) {
-    await seedBody(from, to, new Set(plan.planDays.filter((p) => !p.restDay).map((p) => p.dayOfWeek)));
+    const startKg = Number(arg("start-weight") ?? 72.4);
+    if (!Number.isFinite(startKg) || startKg < 30 || startKg > 250) throw new Error("--start-weight phải là số kg hợp lệ");
+    await seedBody(from, to, new Set(plan.planDays.filter((p) => !p.restDay).map((p) => p.dayOfWeek)), startKg);
   }
 }
 

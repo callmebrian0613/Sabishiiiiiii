@@ -49,7 +49,7 @@ export async function saveBodyEntry(_prev: BodyFormState, fd: FormData): Promise
     };
     const cal = {
       caloriesIn: num(fd, "caloriesIn", 0, 15000, "Calo nạp", true),
-      caloriesOut: num(fd, "caloriesOut", 0, 15000, "Calo đốt", true),
+      caloriesOut: num(fd, "caloriesOut", 0, 5000, "Calo buổi tập", true), // calo BUỔI TẬP từ đồng hồ
     };
     const key = { userId_date: { userId: CURRENT_USER_ID, date } };
     const hasBody = Object.values(body).some((v) => v != null);

@@ -29,30 +29,38 @@ const MEASURES: { name: keyof DayEntry; label: string }[] = [
 
 const kcal = (v: number) => v.toLocaleString("vi-VN");
 
-/** Ghi chỉ số 1 ngày. Đổi ngày → điền sẵn dữ liệu đã có của ngày đó (để sửa / ghi bù). */
+/** Ghi chỉ số 1 ngày (nằm trong bottom sheet). Đổi ngày → điền sẵn dữ liệu đã có của ngày đó. */
 export function BodyLogForm({
   entries,
   energy,
   today,
   initialDate,
+  openMeasures = false,
+  onSaved,
 }: {
   entries: Record<string, DayEntry>;
   energy: Record<string, DayEnergyHint>;
   today: string;
   initialDate: string;
+  openMeasures?: boolean;
+  onSaved?: () => void;
 }) {
   const [date, setDate] = useState(initialDate);
-  const [state, action, pending] = useActionState(saveBodyEntry, null);
+  const [state, action, pending] = useActionState(async (prev: BodyFormState, fd: FormData) => {
+    const r = await saveBodyEntry(prev, fd);
+    if (r?.ok) onSaved?.();
+    return r;
+  }, null);
   const e = entries[date];
   const hint = energy[date];
-  const [showMeasures, setShowMeasures] = useState(MEASURES.some((m) => e?.[m.name] != null));
+  const [showMeasures, setShowMeasures] = useState(openMeasures || MEASURES.some((m) => e?.[m.name] != null));
   const [showWatch, setShowWatch] = useState(e?.caloriesOut != null);
   const dateId = useId();
 
   return (
-    <form id="log" action={action} className="scroll-mt-4 space-y-4 rounded-lg border border-gray-100 bg-white p-4">
+    <form action={action} className="space-y-4">
       <div className="flex items-end justify-between gap-3">
-        <h2 className="text-sm font-semibold text-gray-900">Ghi chỉ số</h2>
+        <p className="pb-2 text-[13px] text-gray-600">{e ? "Sửa dữ liệu đã ghi" : "Chưa có dữ liệu ngày này"}</p>
         <div className="w-40">
           <label htmlFor={dateId} className="mb-1 block text-[13px] font-medium text-gray-700">
             Ngày
@@ -91,7 +99,7 @@ export function BodyLogForm({
           }
         />
 
-        {/* Calo đốt: app tự ước tính; chỉ ghi đè nếu có số từ đồng hồ thông minh */}
+        {/* Calo đốt: app tự ước tính. Đồng hồ thường cho calo của BUỔI TẬP → chỉ thay phần buổi tập. */}
         <div className="rounded-md bg-gray-50 px-3 py-2">
           <p className="text-[13px] text-gray-700">
             Calo đốt:{" "}
@@ -107,11 +115,17 @@ export function BodyLogForm({
             aria-expanded={showWatch}
             className="min-h-9 text-[13px] font-medium text-primary"
           >
-            {showWatch ? "Ẩn" : "Có đồng hồ thông minh? Ghi số từ đồng hồ"}
+            {showWatch ? "Ẩn" : "Có đồng hồ thông minh? Ghi calo buổi tập"}
           </button>
           {/* Ẩn bằng CSS (không gỡ khỏi form) để giá trị đang có vẫn được gửi khi lưu */}
           <div className={showWatch ? "pb-1" : "hidden"}>
-            <Field label="Calo đốt cả ngày từ đồng hồ (kcal)" name="caloriesOut" value={e?.caloriesOut} numeric />
+            <Field
+              label="Calo buổi tập từ đồng hồ (kcal)"
+              name="caloriesOut"
+              value={e?.caloriesOut}
+              numeric
+              hint="Số “Active / Workout calories” của buổi tập — app tự cộng phần cơ thể tiêu hao"
+            />
           </div>
         </div>
 
@@ -173,11 +187,8 @@ export function ProfileForm({
 }) {
   const [state, action, pending] = useActionState(saveProfile, null as BodyFormState);
   return (
-    <form id="profile" action={action} className="scroll-mt-4 space-y-4 rounded-lg border border-gray-100 bg-white p-4">
-      <div>
-        <h2 className="text-sm font-semibold text-gray-900">Hồ sơ</h2>
-        <p className="text-[13px] text-gray-600">Dùng để ước tính calo đốt mỗi ngày và tính BMI.</p>
-      </div>
+    <form action={action} className="space-y-5 rounded-lg border border-gray-100 bg-white p-4">
+      <p className="text-[13px] text-gray-600">Dùng để ước tính calo đốt mỗi ngày và tính BMI.</p>
 
       <fieldset>
         <legend className="mb-1.5 text-[13px] font-medium text-gray-700">Giới tính</legend>

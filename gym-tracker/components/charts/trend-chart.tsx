@@ -45,6 +45,7 @@ export function TrendChart({
   unit,
   decimals = 1,
   defaultRange = "30",
+  bare = false,
 }: {
   title: string;
   points: TrendPoint[];
@@ -52,6 +53,8 @@ export function TrendChart({
   unit: string;
   decimals?: number;
   defaultRange?: (typeof RANGES)[number]["key"];
+  /** Nhúng trong thẻ khác: không khung, không tiêu đề, không dòng tóm tắt (thẻ cha đã có) */
+  bare?: boolean;
 }) {
   const fmt = (v: number) => `${v.toLocaleString("vi-VN", { maximumFractionDigits: decimals })} ${unit}`;
   const [range, setRange] = useState<(typeof RANGES)[number]["key"]>(defaultRange);
@@ -59,14 +62,6 @@ export function TrendChart({
   const [hover, setHover] = useState<number | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
 
-  // Đo chiều rộng thật → chữ trên trục không bị co giãn như khi dùng viewBox co dãn
-  useEffect(() => {
-    const el = boxRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setWidth(Math.max(260, Math.round(e.contentRect.width))));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
 
   const todayMs = toMs(today);
   const days = RANGES.find((r) => r.key === range)!.days;
@@ -74,10 +69,21 @@ export function TrendChart({
     () => points.filter((p) => todayMs - toMs(p.date) <= days * DAY).map((p) => ({ ms: toMs(p.date), v: p.value, note: p.note })),
     [points, todayMs, days],
   );
+  const hasChart = data.length >= 2;
+
+  // Đo chiều rộng thật → chữ trên trục không bị co giãn như khi dùng viewBox co dãn.
+  // Gắn lại khi khung biểu đồ xuất hiện (khoảng ít dữ liệu → chưa có khung).
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setWidth(Math.max(260, Math.round(e.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [hasChart]);
 
   const header = (
-    <div className="flex items-center justify-between gap-2">
-      <h2 className="text-sm font-semibold text-gray-900">{title}</h2>
+    <div className={`flex items-center gap-2 ${bare ? "justify-end" : "justify-between"}`}>
+      {!bare && <h2 className="text-sm font-semibold text-gray-900">{title}</h2>}
       <div role="radiogroup" aria-label="Khoảng thời gian" className="flex rounded-md bg-gray-100 p-0.5">
         {RANGES.map((r) => (
           <button
@@ -100,9 +106,9 @@ export function TrendChart({
     </div>
   );
 
-  if (data.length < 2) {
+  if (!hasChart) {
     return (
-      <section className="space-y-3 rounded-lg border border-gray-100 bg-white p-4">
+      <section className={bare ? "space-y-3" : "space-y-3 rounded-lg border border-gray-100 bg-white p-4"}>
         {header}
         <p className="py-8 text-center text-sm text-gray-600">
           {points.length < 2 ? "Cần ít nhất 2 lần ghi để vẽ biểu đồ." : "Chưa đủ dữ liệu trong khoảng này — thử “Tất cả”."}
@@ -141,9 +147,9 @@ export function TrendChart({
   const change = last.v - first.v;
 
   return (
-    <section className="space-y-3 rounded-lg border border-gray-100 bg-white p-4">
+    <section className={bare ? "space-y-2" : "space-y-3 rounded-lg border border-gray-100 bg-white p-4"}>
       {header}
-      <p className="text-[13px] text-gray-600">
+      <p className={bare ? "sr-only" : "text-[13px] text-gray-600"}>
         {fmtDay(first.ms)} → {fmtDay(last.ms)}:{" "}
         <span className="font-semibold text-gray-900">
           {change > 0 ? "+" : ""}
