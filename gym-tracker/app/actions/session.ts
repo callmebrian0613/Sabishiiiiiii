@@ -31,6 +31,7 @@ const RESISTANCE_EQUIPMENT: Equipment[] = ["STATIONARY_BIKE", "ELLIPTICAL", "ROW
 function refresh(sessionId: string) {
   revalidatePath(`/session/${sessionId}`);
   revalidatePath("/");
+  revalidatePath("/history");
 }
 
 /** Session phải của user hiện tại. */
@@ -164,6 +165,15 @@ export async function deleteSet(setId: string) {
     }
   });
   refresh(set.sessionId);
+}
+
+/** Xóa hẳn 1 buổi tập (vd nhập nhầm) — từ trang xem lại trong Lịch sử. */
+export async function deleteSession(sessionId: string) {
+  const session = await ownedSession(sessionId);
+  await prisma.workoutSession.delete({ where: { id: session.id } }); // set bị xóa theo (onDelete: Cascade)
+  revalidatePath("/history");
+  revalidatePath("/");
+  redirect("/history");
 }
 
 /** Kết thúc buổi tập. Chưa ghi set nào → hủy buổi (xóa) và về Home. */

@@ -4,7 +4,10 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Chip } from "@/components/chip";
 import { SessionLogger, type LoggerExercise } from "@/components/session/session-logger";
-import { formatCardio, formatDuration, formatPace, paceSecPerKm } from "@/lib/format";
+import { BackButton } from "@/components/back-button";
+import { DeleteSessionButton } from "@/components/session/delete-session-button";
+import { formatCardio, formatDuration, formatPace } from "@/lib/format";
+import { formatMinutes, formatVolume, sessionStats } from "@/lib/session-stats";
 import { WEEKDAY_FULL, displayName } from "@/lib/labels";
 import { resolveRestSec } from "@/lib/plan";
 import { prisma } from "@/lib/prisma";
@@ -150,12 +153,14 @@ async function SessionView({ params }: { params: Params }) {
 }
 
 // ---------------------------------------------------------------------------
+// Xem lại buổi đã kết thúc (AC-8: replay) — thống kê + bảng từng set (kết quả, RPE, nghỉ thực tế)
 
-type SummarySet = {
+type ReplaySet = {
   libraryId: string;
   setNumber: number;
   weightKg: number | null;
   reps: number | null;
+  rpe: number | null;
   durationSec: number | null;
   distanceM: number | null;
   avgHeartRate: number | null;
@@ -163,94 +168,116 @@ type SummarySet = {
   restSec: number | null;
 };
 
-type SessionWithSets = { startedAt: Date | null; createdAt: Date; endedAt: Date | null; sets: SummarySet[] };
+type ReplaySession = { id: string; startedAt: Date | null; createdAt: Date; endedAt: Date | null; sets: ReplaySet[] };
+
+const hhmm = (d: Date) => d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
 
 function Summary({
   session,
   rows,
   title,
 }: {
-  session: SessionWithSets;
+  session: ReplaySession;
   rows: { lib: { id: string; slug: string; name: string; nameVi: string | null; kind: string } }[];
   title: string;
 }) {
-  const start = session.startedAt ?? session.createdAt;
-  const minutes = Math.max(1, Math.round(((session.endedAt ?? start).getTime() - start.getTime()) / 60000));
   const cardioIds = new Set(rows.filter((r) => r.lib.kind === "CARDIO").map((r) => r.lib.id));
-  const strengthSets = session.sets.filter((s) => !cardioIds.has(s.libraryId));
-  const cardioSets = session.sets.filter((s) => cardioIds.has(s.libraryId));
-
-  const volume = strengthSets.reduce((v, s) => v + (s.weightKg ?? 0) * (s.reps ?? 0), 0);
-  const rests = strengthSets.map((s) => s.restSec).filter((r): r is number => r != null);
-  const avgRest = rests.length ? Math.round(rests.reduce((a, b) => a + b, 0) / rests.length) : null;
-
-  // Cardio: tổng thời gian, quãng đường, pace trung bình (theo tổng, không phải trung bình các pace)
-  const cardioSec = cardioSets.reduce((t, s) => t + (s.durationSec ?? 0), 0);
-  const withDist = cardioSets.filter((s) => s.distanceM);
-  const cardioM = withDist.reduce((t, s) => t + (s.distanceM ?? 0), 0);
-  const cardioPace = paceSecPerKm(
-    withDist.reduce((t, s) => t + (s.durationSec ?? 0), 0),
-    cardioM,
-  );
-
+  const st = sessionStats({ ...session, sets: session.sets.map((s) => ({ ...s, cardio: cardioIds.has(s.libraryId) })) });
+  const start = session.startedAt ?? session.createdAt;
   const done = rows.filter((r) => session.sets.some((s) => s.libraryId === r.lib.id));
 
   return (
     <div className="space-y-4">
+      <BackButton fallback="/history" label="Lịch sử" />
+
       <header className="space-y-1 text-center">
         <Chip tone="success">✓ Hoàn thành</Chip>
         <h1 className="text-lg font-semibold text-gray-900">{title}</h1>
         <p className="text-[13px] text-gray-600">
-          {start.toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "numeric" })}
+          {start.toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "numeric", year: "numeric" })}
+          {session.endedAt && ` · ${hhmm(start)}–${hhmm(session.endedAt)}`}
         </p>
       </header>
 
       <dl className="grid grid-cols-2 gap-3">
-        <Stat label="Thời gian" value={`${minutes} phút`} />
-        {strengthSets.length > 0 && (
+        <Stat label="Thời gian" value={st.minutes != null ? formatMinutes(st.minutes) : "—"} />
+        {st.strengthSets > 0 && (
           <>
-            <Stat label="Số set" value={String(strengthSets.length)} />
-            <Stat label="Tổng khối lượng" value={volume ? `${Math.round(volume).toLocaleString("vi-VN")} kg` : "—"} />
-            <Stat label="Nghỉ trung bình" value={avgRest != null ? `${avgRest}s` : "—"} />
+            <Stat label="Số set" value={String(st.strengthSets)} />
+            <Stat label="Tổng khối lượng" value={formatVolume(st.volumeKg)} />
+            <Stat label="Nghỉ trung bình" value={st.avgRestSec != null ? `${st.avgRestSec}s` : "—"} />
           </>
         )}
-        {cardioSets.length > 0 && (
+        {st.cardioSec > 0 && (
           <>
-            <Stat label="Cardio" value={formatDuration(cardioSec)} />
-            <Stat label="Quãng đường" value={cardioM ? `${+(cardioM / 1000).toFixed(2)} km` : "—"} />
-            <Stat label="Pace TB" value={formatPace(cardioPace)} />
+            <Stat label="Cardio" value={formatDuration(st.cardioSec)} />
+            <Stat label="Quãng đường" value={st.cardioM ? `${+(st.cardioM / 1000).toFixed(2)} km` : "—"} />
+            <Stat label="Pace TB" value={formatPace(st.cardioPace)} />
           </>
         )}
       </dl>
 
-      <ul className="divide-y divide-gray-100 rounded-lg border border-gray-100 bg-white">
+      <ol className="space-y-3">
         {done.map(({ lib }) => {
           const sets = session.sets.filter((s) => s.libraryId === lib.id).sort((a, b) => a.setNumber - b.setNumber);
-          const text =
-            lib.kind === "CARDIO"
-              ? sets.map(formatCardio).join(" | ")
-              : sets
-                  .map((s) =>
-                    s.reps == null && s.durationSec != null
-                      ? `${s.weightKg ? `${s.weightKg}kg × ` : ""}${s.durationSec}s`
-                      : `${s.weightKg != null ? `${s.weightKg}kg × ` : ""}${s.reps}`,
-                  )
-                  .join(" · ");
+          const cardio = lib.kind === "CARDIO";
           return (
-            <li key={lib.id} className="px-4 py-3">
-              <p className="text-sm font-semibold text-gray-900">{displayName(lib)}</p>
-              <p className="mt-0.5 text-[13px] text-gray-700">{text}</p>
+            <li key={lib.id} className="overflow-hidden rounded-lg border border-gray-100 bg-white">
+              <Link href={`/exercise/${lib.slug}`} className="flex min-h-11 items-center justify-between px-4 py-2">
+                <span className="truncate text-sm font-semibold text-gray-900">{displayName(lib)}</span>
+                <span className="shrink-0 text-xs text-gray-500">{sets.length} {cardio ? "lần" : "set"}</span>
+              </Link>
+              {cardio ? (
+                <ul className="border-t border-gray-100 px-4 py-2 text-[13px] text-gray-800">
+                  {sets.map((s) => (
+                    <li key={s.setNumber} className="py-1">
+                      <span className="mr-2 text-gray-500">Lần {s.setNumber}</span>
+                      {formatCardio(s)}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <table className="w-full border-t border-gray-100 text-sm">
+                  <thead>
+                    <tr className="text-[11px] uppercase tracking-wide text-gray-500">
+                      <th className="w-12 py-1.5 text-center font-medium">Set</th>
+                      <th className="py-1.5 text-left font-medium">Kết quả</th>
+                      <th className="w-12 py-1.5 text-center font-medium">RPE</th>
+                      <th className="w-16 py-1.5 pr-4 text-right font-medium">Nghỉ</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sets.map((s) => (
+                      <tr key={s.setNumber} className="border-t border-gray-50">
+                        <td className="py-2 text-center text-gray-500">{s.setNumber}</td>
+                        <td className="py-2 font-medium tabular-nums text-gray-900">
+                          {s.reps == null && s.durationSec != null
+                            ? `${s.weightKg ? `${s.weightKg} kg × ` : ""}${s.durationSec}s`
+                            : `${s.weightKg != null ? `${s.weightKg} kg × ` : ""}${s.reps ?? "—"} reps`}
+                        </td>
+                        <td className="py-2 text-center text-gray-600">{s.rpe ?? "—"}</td>
+                        <td className="py-2 pr-4 text-right tabular-nums text-gray-600">
+                          {s.restSec != null ? `${s.restSec}s` : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </li>
           );
         })}
-      </ul>
+      </ol>
 
-      <Link
-        href="/"
-        className="flex min-h-12 items-center justify-center rounded-md bg-primary text-sm font-medium text-white active:bg-primary-600"
-      >
-        Về trang chủ
-      </Link>
+      <div className="space-y-2 pb-2">
+        <Link
+          href="/history"
+          className="flex min-h-12 items-center justify-center rounded-md bg-primary text-sm font-medium text-white active:bg-primary-600"
+        >
+          Xem lịch sử tập
+        </Link>
+        <DeleteSessionButton sessionId={session.id} />
+      </div>
     </div>
   );
 }
