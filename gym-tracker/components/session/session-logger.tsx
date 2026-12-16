@@ -8,7 +8,9 @@ import { Chip } from "@/components/chip";
 import { RestTimer, type RestTimerState } from "@/components/session/rest-timer";
 import { unlockAudio } from "@/lib/client/alerts";
 import { useWakeLock } from "@/lib/client/use-wake-lock";
-import { formatTarget } from "@/lib/format";
+import type { Equipment } from "@prisma/client";
+import { CardioForm } from "@/components/session/cardio-form";
+import { formatCardio, formatTarget } from "@/lib/format";
 
 export type LoggedSet = {
   id: string;
@@ -17,21 +19,41 @@ export type LoggedSet = {
   reps: number | null;
   rpe: number | null;
   durationSec: number | null;
+  // cardio
+  distanceM: number | null;
+  avgHeartRate: number | null;
+  maxHeartRate: number | null;
+  caloriesBurned: number | null;
+  incline: number | null;
+  resistanceLevel: number | null;
+};
+
+export type PreviousSet = {
+  weightKg: number | null;
+  reps: number | null;
+  durationSec: number | null;
+  distanceM: number | null;
+  avgHeartRate: number | null;
+  caloriesBurned: number | null;
+  incline: number | null;
+  resistanceLevel: number | null;
 };
 
 export type LoggerExercise = {
   slug: string;
   name: string;
   image: string | null;
-  /** strength: kg × reps; hold: giây (plank, giãn cơ); cardio: bước 10 */
+  /** strength: kg × reps; hold: giây (plank, giãn cơ); cardio: thời gian + quãng đường + nhịp tim */
   mode: "strength" | "hold" | "cardio";
+  equipment: Equipment;
   targetSets: number | null;
   targetReps: string | null;
   targetDurationSec: number | null;
+  targetDistanceM: number | null;
   targetRestSec: number | null;
   restSec: number; // đã áp 3 tầng ưu tiên
   sets: LoggedSet[];
-  previous: Omit<LoggedSet, "id" | "setNumber" | "rpe">[];
+  previous: PreviousSet[];
 };
 
 const timerKey = (sessionId: string) => `gt-rest-timer:${sessionId}`;
@@ -97,17 +119,32 @@ export function SessionLogger({
     setTimer({ setId, startAt: now, endAt: now + ex.restSec * 1000, nextLabel: next });
   }
 
-  const totalSets = exercises.reduce((n, e) => n + e.sets.length, 0);
-  const targetSets = exercises.reduce((n, e) => n + (e.mode === "cardio" ? 0 : (e.targetSets ?? 0)), 0);
+  // Đếm riêng: set sức mạnh (x/y) và bài cardio đã ghi; "còn lại" gồm cả 2 để hỏi lại trước khi kết thúc
+  const strength = exercises.filter((e) => e.mode !== "cardio");
+  const cardioEx = exercises.filter((e) => e.mode === "cardio");
+  const strengthSets = strength.reduce((n, e) => n + e.sets.length, 0);
+  const targetSets = strength.reduce((n, e) => n + (e.targetSets ?? 0), 0);
+  const cardioDone = cardioEx.filter((e) => e.sets.length > 0).length;
+  const logged = exercises.reduce((n, e) => n + e.sets.length, 0);
+  const setsLeft = strength.reduce((n, e) => n + Math.max(0, (e.targetSets ?? 0) - e.sets.length), 0);
+  const cardioLeft = cardioEx.length - cardioDone;
+  const remaining = setsLeft + cardioLeft;
+  const remainingText = [setsLeft > 0 && `${setsLeft} set`, cardioLeft > 0 && `${cardioLeft} bài cardio`]
+    .filter(Boolean)
+    .join(" và ");
+  const progress = [
+    targetSets > 0 && `${strengthSets}/${targetSets} set`,
+    cardioEx.length > 0 && `cardio ${cardioDone}/${cardioEx.length}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <div className="space-y-4">
       <header className="flex items-start justify-between gap-3">
         <div>
           <h1 className="text-lg font-semibold text-gray-900">{title}</h1>
-          <p className="text-[13px] text-gray-600">
-            {totalSets}/{targetSets} set
-          </p>
+          <p className="text-[13px] text-gray-600">{progress}</p>
         </div>
         <ElapsedClock startedAt={startedAt} />
       </header>
@@ -119,24 +156,24 @@ export function SessionLogger({
       </ol>
 
       <div className="space-y-2 pb-4 pt-2">
-        {confirmFinish && totalSets > 0 && totalSets < targetSets && (
+        {confirmFinish && logged > 0 && remaining > 0 && (
           <p className="rounded-md bg-warning-bg px-3 py-2 text-[13px] text-warning">
-            Còn {targetSets - totalSets} set chưa tập. Vẫn kết thúc?
+            Còn {remainingText} chưa tập. Vẫn kết thúc?
           </p>
         )}
         <button
           type="button"
           disabled={finishing}
           onClick={() => {
-            if (totalSets > 0 && totalSets < targetSets && !confirmFinish) return setConfirmFinish(true);
+            if (logged > 0 && remaining > 0 && !confirmFinish) return setConfirmFinish(true);
             setTimer(null);
             startFinish(() => finishSession(sessionId));
           }}
           className={`min-h-12 w-full rounded-md text-sm font-medium disabled:opacity-60 ${
-            totalSets === 0 ? "border border-gray-200 text-gray-700" : "bg-primary text-white active:bg-primary-600"
+            logged === 0 ? "border border-gray-200 text-gray-700" : "bg-primary text-white active:bg-primary-600"
           }`}
         >
-          {finishing ? "Đang lưu…" : totalSets === 0 ? "Hủy buổi tập" : confirmFinish ? "Vẫn kết thúc" : "Kết thúc buổi tập"}
+          {finishing ? "Đang lưu…" : logged === 0 ? "Hủy buổi tập" : confirmFinish ? "Vẫn kết thúc" : "Kết thúc buổi tập"}
         </button>
       </div>
 
@@ -206,9 +243,12 @@ function ExerciseLogCard({
   const [pending, startTransition] = useTransition();
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
 
-  const target = ex.targetSets ?? 0;
+  const cardio = ex.mode === "cardio";
+  const target = cardio ? 1 : (ex.targetSets ?? 0); // cardio: ghi 1 lần là xong (có thể ghi thêm)
   const done = target > 0 && ex.sets.length >= target;
   const nextNumber = ex.sets.length + 1;
+  const line = (s: Parameters<typeof formatCardio>[0] & Parameters<typeof fmtSet>[0]) =>
+    cardio ? formatCardio(s) : fmtSet(s);
 
   function submit() {
     unlockAudio(); // trong thao tác người dùng → iOS cho phát tiếng bíp lúc hết giờ nghỉ
@@ -239,17 +279,19 @@ function ExerciseLogCard({
           <p className="truncate text-sm font-semibold text-gray-900">{ex.name}</p>
           <p className="text-xs text-gray-600">{formatTarget(ex) || "Không đặt mục tiêu"}</p>
         </div>
-        {target > 0 && (
-          <Chip tone={done ? "success" : "neutral"}>
-            {done ? "✓ " : ""}
-            {ex.sets.length}/{target}
-          </Chip>
-        )}
+        {cardio
+          ? done && <Chip tone="success">✓ Đã ghi</Chip>
+          : target > 0 && (
+              <Chip tone={done ? "success" : "neutral"}>
+                {done ? "✓ " : ""}
+                {ex.sets.length}/{target}
+              </Chip>
+            )}
       </div>
 
       {ex.previous.length > 0 && (
         <p className="border-t border-gray-100 px-3 py-2 text-xs text-gray-600">
-          Lần trước: {ex.previous.map(fmtSet).join(" · ")}
+          Lần trước: {ex.previous.map(line).join(cardio ? " | " : " · ")}
         </p>
       )}
 
@@ -257,9 +299,9 @@ function ExerciseLogCard({
         <ul className="border-t border-gray-100">
           {ex.sets.map((s) => (
             <li key={s.id} className="flex min-h-11 items-center gap-3 px-3 text-sm">
-              <span className="w-12 text-gray-500">Set {s.setNumber}</span>
+              <span className="w-12 shrink-0 text-gray-500">{cardio ? `Lần ${s.setNumber}` : `Set ${s.setNumber}`}</span>
               <span className="flex-1 font-medium text-gray-900">
-                {fmtSet(s)}
+                {line(s)}
                 {s.rpe != null && <span className="ml-2 text-xs font-normal text-gray-500">RPE {s.rpe}</span>}
               </span>
               {confirmDel === s.id ? (
@@ -287,10 +329,17 @@ function ExerciseLogCard({
         </ul>
       )}
 
-      {ex.mode === "cardio" ? (
-        <p className="border-t border-gray-100 bg-gray-50 px-3 py-3 text-[13px] text-gray-600">
-          Ghi buổi cardio (thời gian, quãng đường, nhịp tim) sẽ có ở bước tiếp theo.
-        </p>
+      {cardio ? (
+        <CardioForm
+          key={ex.sets.length} // ghi xong → form mới, điền sẵn từ lần vừa ghi
+          sessionId={sessionId}
+          slug={ex.slug}
+          equipment={ex.equipment}
+          again={done}
+          prefill={last ?? ex.previous[0] ?? null}
+          targetDurationSec={ex.targetDurationSec}
+          targetDistanceM={ex.targetDistanceM}
+        />
       ) : (
         <div className="space-y-2 border-t border-gray-100 bg-gray-50 p-3">
           <p className="text-[13px] font-medium text-gray-700">

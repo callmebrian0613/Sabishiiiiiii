@@ -1,7 +1,9 @@
 "use server";
 
+import type { Equipment } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { paceSecPerKm } from "@/lib/format";
 import { todayDateOnly } from "@/lib/plan";
 import { prisma } from "@/lib/prisma";
 import { CURRENT_USER_ID } from "@/lib/user";
@@ -13,9 +15,18 @@ export type LogSetInput = {
   reps?: number | null;
   rpe?: number | null;
   durationSec?: number | null;
+  // Cardio (AC-7)
+  distanceKm?: number | null;
+  avgHeartRate?: number | null;
+  maxHeartRate?: number | null;
+  caloriesBurned?: number | null;
+  incline?: number | null;
+  resistanceLevel?: number | null;
 };
 
 export type LogSetResult = { ok: true; setId: string; setNumber: number } | { ok: false; error: string };
+
+const RESISTANCE_EQUIPMENT: Equipment[] = ["STATIONARY_BIKE", "ELLIPTICAL", "ROWING_MACHINE", "STAIR_CLIMBER"];
 
 function refresh(sessionId: string) {
   revalidatePath(`/session/${sessionId}`);
@@ -71,22 +82,53 @@ export async function logSet(input: LogSetInput): Promise<LogSetResult> {
   const session = await ownedSession(input.sessionId);
   if (session.endedAt) return { ok: false, error: "Buổi tập đã kết thúc" };
 
-  const lib = await prisma.exerciseLibrary.findUnique({ where: { slug: input.librarySlug }, select: { id: true } });
+  const lib = await prisma.exerciseLibrary.findUnique({
+    where: { slug: input.librarySlug },
+    select: { id: true, kind: true, equipment: true },
+  });
   if (!lib) return { ok: false, error: "Không tìm thấy bài tập" };
+  const cardio = lib.kind === "CARDIO";
 
   let data;
   try {
-    data = {
-      weightKg: check(input.weightKg, 0, 500, "Kg", false),
-      reps: check(input.reps, 0, 200, "Reps"),
-      rpe: check(input.rpe, 1, 10, "RPE"),
-      durationSec: check(input.durationSec, 1, 7200, "Thời gian"),
-    };
+    if (cardio) {
+      // Client gửi giây (đổi từ phút) — báo lỗi theo phút cho dễ hiểu
+      const durationSec = input.durationSec == null ? null : Math.round(Number(input.durationSec));
+      if (durationSec == null || !Number.isFinite(durationSec)) return { ok: false, error: "Nhập thời gian tập" };
+      if (durationSec < 60 || durationSec > 6 * 3600) return { ok: false, error: "Thời gian phải từ 1 đến 360 phút" };
+      const km = check(input.distanceKm, 0.01, 300, "Quãng đường (km)", false);
+      const distanceM = km == null ? null : Math.round(km * 1000);
+      const avgHeartRate = check(input.avgHeartRate, 30, 230, "Nhịp tim TB");
+      const maxHeartRate = check(input.maxHeartRate, 30, 230, "Nhịp tim max");
+      if (avgHeartRate != null && maxHeartRate != null && maxHeartRate < avgHeartRate) {
+        return { ok: false, error: "Nhịp tim max phải ≥ nhịp tim trung bình" };
+      }
+      data = {
+        durationSec,
+        distanceM,
+        avgHeartRate,
+        maxHeartRate,
+        caloriesBurned: check(input.caloriesBurned, 0, 5000, "Calo"),
+        // Chỉ lưu thông số hợp với máy: độ dốc cho máy chạy, kháng lực cho xe đạp / elliptical / chèo / leo thang
+        incline: lib.equipment === "TREADMILL" ? check(input.incline, 0, 30, "Độ dốc (%)", false) : null,
+        resistanceLevel: RESISTANCE_EQUIPMENT.includes(lib.equipment)
+          ? check(input.resistanceLevel, 1, 30, "Mức kháng lực")
+          : null,
+        avgPaceSecPerKm: paceSecPerKm(durationSec, distanceM),
+      };
+    } else {
+      data = {
+        weightKg: check(input.weightKg, 0, 500, "Kg", false),
+        reps: check(input.reps, 0, 200, "Reps"),
+        rpe: check(input.rpe, 1, 10, "RPE"),
+        durationSec: check(input.durationSec, 1, 7200, "Thời gian"),
+      };
+      if (data.reps == null && data.durationSec == null) return { ok: false, error: "Nhập số reps (hoặc số giây)" };
+    }
   } catch (e) {
     if (e instanceof InputError) return { ok: false, error: e.message };
     throw e;
   }
-  if (data.reps == null && data.durationSec == null) return { ok: false, error: "Nhập số reps (hoặc số giây)" };
 
   const created = await prisma.$transaction(async (tx) => {
     const n = await tx.sessionSet.count({ where: { sessionId: session.id, libraryId: lib.id } });
