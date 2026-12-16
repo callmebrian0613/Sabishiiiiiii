@@ -84,7 +84,7 @@ const utc = (s: string) => {
 
 /**
  * Cân nặng / số đo / calo giả theo mục tiêu tăng cơ: cân tăng ~0.2kg/tuần (dao động ngày ±0.3),
- * cân ~75% số ngày, đo vòng mỗi Thứ 2, ghi calo ~85% số ngày (ngày tập dư ~250kcal).
+ * cân ~75% số ngày, đo vòng mỗi Thứ 2, ghi calo đã ăn ~85% số ngày.
  */
 async function seedBody(from: string, to: string, trainingDow: Set<number>) {
   const rand = rng(424242);
@@ -119,11 +119,11 @@ async function seedBody(from: string, to: string, trainingDow: Set<number>) {
     }
 
     if (rand() < 0.85 && !(await prisma.dailyCalorie.findUnique({ where: key }))) {
+      // Chỉ ghi "đã ăn" — calo đốt do app tự ước tính (caloriesOut chỉ dành cho số từ đồng hồ thông minh)
       const train = trainingDow.has(dow);
-      const out = Math.round((train ? 2550 : 2200) + rand() * 200);
-      const surplus = train ? 150 + rand() * 250 : -100 + rand() * 250;
+      const eaten = (train ? 2400 : 2050) + rand() * 300; // ≈ mức đốt ước tính (nam ~73kg, ít vận động) + ~250
       await prisma.dailyCalorie.create({
-        data: { userId: USER, date: new Date(d), caloriesOut: out, caloriesIn: Math.round((out + surplus) / 10) * 10 },
+        data: { userId: USER, date: new Date(d), caloriesIn: Math.round(eaten / 10) * 10 },
       });
       c++;
     }

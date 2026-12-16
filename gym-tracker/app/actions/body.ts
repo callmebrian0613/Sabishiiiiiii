@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { ACTIVITY_LEVELS } from "@/lib/energy";
 import { prisma } from "@/lib/prisma";
 import { CURRENT_USER_ID } from "@/lib/user";
 
@@ -72,15 +73,31 @@ export async function saveBodyEntry(_prev: BodyFormState, fd: FormData): Promise
   }
 }
 
-/** Hồ sơ: chiều cao (BMI), cân nặng lúc bắt đầu, thời gian nghỉ mặc định (tầng 3 của rest timer). */
+/**
+ * Hồ sơ: giới tính, năm sinh, chiều cao, mức vận động (ước tính calo + BMI),
+ * cân nặng lúc bắt đầu, thời gian nghỉ mặc định (tầng 3 của rest timer).
+ */
 export async function saveProfile(_prev: BodyFormState, fd: FormData): Promise<BodyFormState> {
   try {
     const heightCm = num(fd, "heightCm", 100, 250, "Chiều cao (cm)");
     const startWeightKg = num(fd, "startWeightKg", 20, 300, "Cân nặng ban đầu (kg)");
     const rest = num(fd, "defaultRestSec", 15, 600, "Nghỉ mặc định (giây)", true);
+    const thisYear = new Date().getFullYear();
+    const birthYear = num(fd, "birthYear", thisYear - 100, thisYear - 10, "Năm sinh", true);
+    const sexRaw = String(fd.get("sex") ?? "");
+    const sex = sexRaw === "MALE" || sexRaw === "FEMALE" ? sexRaw : null;
+    const factor = Number(fd.get("activityFactor"));
+    const activityFactor = ACTIVITY_LEVELS.some((a) => a.factor === factor) ? factor : undefined;
     await prisma.user.update({
       where: { id: CURRENT_USER_ID },
-      data: { heightCm, startWeightKg, ...(rest != null && { defaultRestSec: rest }) },
+      data: {
+        heightCm,
+        startWeightKg,
+        birthYear,
+        sex,
+        ...(activityFactor != null && { activityFactor }),
+        ...(rest != null && { defaultRestSec: rest }),
+      },
     });
     revalidatePath("/me");
     return { ok: true, message: "Đã lưu hồ sơ" };

@@ -1,7 +1,9 @@
 "use client";
 
+import type { Sex } from "@prisma/client";
 import { useActionState, useId, useState } from "react";
 import { saveBodyEntry, saveProfile, type BodyFormState } from "@/app/actions/body";
+import { ACTIVITY_LEVELS } from "@/lib/energy";
 
 export type DayEntry = {
   weightKg: number | null;
@@ -14,6 +16,9 @@ export type DayEntry = {
   caloriesOut: number | null;
 };
 
+/** Ước tính năng lượng theo ngày (server tính sẵn) — để gợi ý thay vì bắt người dùng tự biết. */
+export type DayEnergyHint = { burn: number; target: number };
+
 const MEASURES: { name: keyof DayEntry; label: string }[] = [
   { name: "chestCm", label: "Ngực" },
   { name: "waistCm", label: "Eo" },
@@ -22,21 +27,26 @@ const MEASURES: { name: keyof DayEntry; label: string }[] = [
   { name: "calfCm", label: "Bắp chân" },
 ];
 
+const kcal = (v: number) => v.toLocaleString("vi-VN");
+
 /** Ghi chỉ số 1 ngày. Đổi ngày → điền sẵn dữ liệu đã có của ngày đó (để sửa / ghi bù). */
 export function BodyLogForm({
   entries,
+  energy,
   today,
   initialDate,
 }: {
   entries: Record<string, DayEntry>;
+  energy: Record<string, DayEnergyHint>;
   today: string;
   initialDate: string;
 }) {
   const [date, setDate] = useState(initialDate);
   const [state, action, pending] = useActionState(saveBodyEntry, null);
   const e = entries[date];
-  const hasMeasures = MEASURES.some((m) => e?.[m.name] != null);
-  const [showMeasures, setShowMeasures] = useState(hasMeasures);
+  const hint = energy[date];
+  const [showMeasures, setShowMeasures] = useState(MEASURES.some((m) => e?.[m.name] != null));
+  const [showWatch, setShowWatch] = useState(e?.caloriesOut != null);
   const dateId = useId();
 
   return (
@@ -54,9 +64,11 @@ export function BodyLogForm({
             value={date}
             max={today}
             onChange={(ev) => {
-              if (!ev.target.value) return;
-              setDate(ev.target.value);
-              setShowMeasures(MEASURES.some((m) => entries[ev.target.value]?.[m.name] != null));
+              const d = ev.target.value;
+              if (!d) return;
+              setDate(d);
+              setShowMeasures(MEASURES.some((m) => entries[d]?.[m.name] != null));
+              setShowWatch(entries[d]?.caloriesOut != null);
             }}
             className="min-h-11 w-full rounded-md border border-gray-200 bg-white px-2 text-base text-gray-800 focus:border-primary-400 focus:outline-none"
           />
@@ -67,9 +79,40 @@ export function BodyLogForm({
       <div key={date} className="space-y-4">
         <Field label="Cân nặng (kg)" name="weightKg" value={e?.weightKg} big />
 
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Calo nạp (kcal)" name="caloriesIn" value={e?.caloriesIn} numeric />
-          <Field label="Calo đốt (kcal)" name="caloriesOut" value={e?.caloriesOut} numeric hint="Cả ngày, gồm khi tập" />
+        <Field
+          label="Calo đã ăn (tuỳ chọn)"
+          name="caloriesIn"
+          value={e?.caloriesIn}
+          numeric
+          hint={
+            hint
+              ? `Mục tiêu ngày này ~${kcal(hint.target)} kcal · ước lượng theo bữa là đủ, không cần chính xác`
+              : "Ước lượng theo bữa là đủ, không cần chính xác"
+          }
+        />
+
+        {/* Calo đốt: app tự ước tính; chỉ ghi đè nếu có số từ đồng hồ thông minh */}
+        <div className="rounded-md bg-gray-50 px-3 py-2">
+          <p className="text-[13px] text-gray-700">
+            Calo đốt:{" "}
+            {hint ? (
+              <span className="font-semibold text-gray-900">~{kcal(hint.burn)} kcal (app ước tính)</span>
+            ) : (
+              <span className="text-gray-600">điền Hồ sơ bên dưới để app tự ước tính</span>
+            )}
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowWatch((s) => !s)}
+            aria-expanded={showWatch}
+            className="min-h-9 text-[13px] font-medium text-primary"
+          >
+            {showWatch ? "Ẩn" : "Có đồng hồ thông minh? Ghi số từ đồng hồ"}
+          </button>
+          {/* Ẩn bằng CSS (không gỡ khỏi form) để giá trị đang có vẫn được gửi khi lưu */}
+          <div className={showWatch ? "pb-1" : "hidden"}>
+            <Field label="Calo đốt cả ngày từ đồng hồ (kcal)" name="caloriesOut" value={e?.caloriesOut} numeric />
+          </div>
         </div>
 
         <div>
@@ -79,10 +122,10 @@ export function BodyLogForm({
             aria-expanded={showMeasures}
             className="flex min-h-11 w-full items-center justify-between text-sm font-medium text-gray-900"
           >
-            Số đo vòng (cm)
+            Số đo vòng (cm) <span className="font-normal text-gray-500">— đo mỗi tuần 1 lần</span>
             <svg
               viewBox="0 0 24 24"
-              className={`size-5 text-gray-400 transition-transform ${showMeasures ? "rotate-180" : ""}`}
+              className={`ml-auto size-5 text-gray-400 transition-transform ${showMeasures ? "rotate-180" : ""}`}
               fill="none"
               stroke="currentColor"
               strokeWidth={2}
@@ -91,7 +134,6 @@ export function BodyLogForm({
               <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
-          {/* Ẩn bằng CSS (không gỡ khỏi form) để giá trị cũ vẫn được gửi khi lưu */}
           <div className={`grid grid-cols-3 gap-3 pt-1 ${showMeasures ? "" : "hidden"}`}>
             {MEASURES.map((m) => (
               <Field key={m.name} label={m.label} name={m.name} value={e?.[m.name]} />
@@ -115,26 +157,78 @@ export function BodyLogForm({
 }
 
 export function ProfileForm({
+  sex,
+  birthYear,
   heightCm,
+  activityFactor,
   startWeightKg,
   defaultRestSec,
 }: {
+  sex: Sex | null;
+  birthYear: number | null;
   heightCm: number | null;
+  activityFactor: number;
   startWeightKg: number | null;
   defaultRestSec: number;
 }) {
   const [state, action, pending] = useActionState(saveProfile, null as BodyFormState);
   return (
-    <form action={action} className="space-y-4 rounded-lg border border-gray-100 bg-white p-4">
-      <h2 className="text-sm font-semibold text-gray-900">Hồ sơ</h2>
-      <div className="grid grid-cols-3 gap-3">
-        <Field label="Chiều cao (cm)" name="heightCm" value={heightCm} />
-        <Field label="Cân lúc đầu (kg)" name="startWeightKg" value={startWeightKg} />
-        <Field label="Nghỉ mặc định (giây)" name="defaultRestSec" value={defaultRestSec} numeric />
+    <form id="profile" action={action} className="scroll-mt-4 space-y-4 rounded-lg border border-gray-100 bg-white p-4">
+      <div>
+        <h2 className="text-sm font-semibold text-gray-900">Hồ sơ</h2>
+        <p className="text-[13px] text-gray-600">Dùng để ước tính calo đốt mỗi ngày và tính BMI.</p>
       </div>
-      <p className="text-[11px] text-gray-500">
-        Chiều cao để tính BMI. Cân lúc đầu để trống thì lấy lần cân đầu tiên. Nghỉ mặc định dùng khi bài tập chưa đặt thời gian nghỉ.
-      </p>
+
+      <fieldset>
+        <legend className="mb-1.5 text-[13px] font-medium text-gray-700">Giới tính</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {(
+            [
+              ["MALE", "Nam"],
+              ["FEMALE", "Nữ"],
+            ] as const
+          ).map(([v, l]) => (
+            <label key={v} className="cursor-pointer">
+              <input type="radio" name="sex" value={v} defaultChecked={sex === v} className="peer sr-only" />
+              <span className="flex min-h-11 items-center justify-center rounded-md border border-gray-200 bg-white text-sm font-medium text-gray-700 peer-checked:border-primary peer-checked:bg-primary-0 peer-checked:text-primary peer-focus-visible:ring-2 peer-focus-visible:ring-primary-400">
+                {l}
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Năm sinh" name="birthYear" value={birthYear} numeric />
+        <Field label="Chiều cao (cm)" name="heightCm" value={heightCm} />
+      </div>
+
+      <fieldset>
+        <legend className="mb-1.5 text-[13px] font-medium text-gray-700">Hằng ngày (không tính buổi tập)</legend>
+        <div className="grid grid-cols-3 gap-2">
+          {ACTIVITY_LEVELS.map((a) => (
+            <label key={a.factor} className="cursor-pointer">
+              <input
+                type="radio"
+                name="activityFactor"
+                value={a.factor}
+                defaultChecked={activityFactor === a.factor}
+                className="peer sr-only"
+              />
+              <span className="flex min-h-16 flex-col items-center justify-center rounded-md border border-gray-200 bg-white px-1 text-center peer-checked:border-primary peer-checked:bg-primary-0 peer-focus-visible:ring-2 peer-focus-visible:ring-primary-400 [&>span:first-child]:peer-checked:text-primary">
+                <span className="text-[13px] font-medium leading-tight text-gray-900">{a.label}</span>
+                <span className="mt-0.5 text-[11px] leading-tight text-gray-500">{a.hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Cân lúc đầu (kg)" name="startWeightKg" value={startWeightKg} hint="Trống = lần cân đầu tiên" />
+        <Field label="Nghỉ mặc định (giây)" name="defaultRestSec" value={defaultRestSec} numeric hint="Khi bài chưa đặt giờ nghỉ" />
+      </div>
+
       {state?.error && <p className="rounded-md bg-danger-bg px-3 py-2 text-[13px] text-danger">{state.error}</p>}
       {state?.ok && <p className="rounded-md bg-success-bg px-3 py-2 text-[13px] text-success">✓ {state.message}</p>}
       <button

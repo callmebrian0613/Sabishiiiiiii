@@ -89,6 +89,11 @@ enum EquipmentAccess {
   BODYWEIGHT_ONLY    // chỉ tập tay không
 }
 
+enum Sex {
+  MALE
+  FEMALE
+}
+
 // =====================================================
 // USER
 // =====================================================
@@ -97,6 +102,11 @@ model User {
   name              String
   heightCm          Float?
   startWeightKg     Float?
+
+  // Ước tính calo đốt (BMR Mifflin-St Jeor × mức vận động + calo khi tập)
+  sex               Sex?
+  birthYear         Int?
+  activityFactor    Float              @default(1.2)   // 1.2 ít vận động · 1.35 đi lại vừa · 1.5 vận động nhiều (chưa tính buổi tập)
 
   // Onboarding — dùng để suggest plan
   level             Level?
