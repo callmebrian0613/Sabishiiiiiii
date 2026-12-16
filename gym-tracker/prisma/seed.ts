@@ -110,7 +110,6 @@ const CARDIO_EXERCISES = [
       'Đạp đều, giữ nhịp 60-80 vòng/phút cho sức bền.',
       'Tăng resistance dần nếu muốn đốt mỡ.',
     ],
-    videoUrl: 'https://www.youtube.com/watch?v=WnMQ8HlmeuM',
   },
   {
     slug: 'elliptical',
@@ -123,7 +122,6 @@ const CARDIO_EXERCISES = [
       'Chuyển động chân như đi bộ, tay đẩy theo.',
       'Thân giữ thẳng, không gập người tới trước.',
     ],
-    videoUrl: 'https://www.youtube.com/watch?v=4BCfgVxuyKk',
   },
   {
     slug: 'rowing-machine',
@@ -150,7 +148,6 @@ const CARDIO_EXERCISES = [
       'Bước đều, không nhón gót.',
       'Siết mông và bụng mỗi bước.',
     ],
-    videoUrl: 'https://www.youtube.com/watch?v=qnmA0W9k79Q',
   },
   {
     slug: 'outdoor-running',

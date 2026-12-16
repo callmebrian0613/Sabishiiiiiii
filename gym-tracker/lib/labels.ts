@@ -1,4 +1,4 @@
-import type { Equipment, ExerciseKind, Level, Mechanic, MuscleGroup } from "@prisma/client";
+import type { Equipment, EquipmentAccess, ExerciseKind, Goal, Level, Mechanic, MuscleGroup } from "@prisma/client";
 
 // Nhãn tiếng Việt cho các enum trong schema — dùng chung cho filter, badge, detail.
 
@@ -54,6 +54,20 @@ export const KIND_LABEL: Record<ExerciseKind, string> = {
   STRETCHING: "Giãn cơ",
   PLYOMETRIC: "Bật nhảy",
   STRONGMAN: "Strongman",
+};
+
+export const GOAL_LABEL: Record<Goal, string> = {
+  BUILD_MUSCLE: "Tăng cơ",
+  LOSE_FAT: "Giảm mỡ",
+  STRENGTH: "Tăng sức mạnh",
+  ENDURANCE: "Tăng sức bền",
+  GENERAL_FITNESS: "Khỏe tổng quát",
+};
+
+export const EQUIPMENT_ACCESS_LABEL: Record<EquipmentAccess, string> = {
+  FULL_GYM: "Phòng gym",
+  HOME_WITH_WEIGHTS: "Ở nhà, có tạ",
+  BODYWEIGHT_ONLY: "Tay không",
 };
 
 /** Tên hiển thị: ưu tiên tên tiếng Việt nếu có. */
