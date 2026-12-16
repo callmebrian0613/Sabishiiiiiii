@@ -66,9 +66,10 @@ async function Results({ searchParams }: { searchParams: SearchParams }) {
     <section aria-label="Kết quả" className="space-y-3">
       <p className="text-[13px] text-gray-600">{total} bài tập</p>
 
-      <ul className="grid grid-cols-2 gap-3">
+      {/* auto-rows-fr: mọi hàng cao bằng nhau; min-w-0: ô không bị nội dung dài đẩy rộng */}
+      <ul className="grid grid-cols-2 auto-rows-fr gap-3">
         {items.map((ex) => (
-          <li key={ex.slug} className="flex">
+          <li key={ex.slug} className="min-w-0">
             <ExerciseCard ex={ex} />
           </li>
         ))}

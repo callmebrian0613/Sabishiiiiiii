@@ -10,9 +10,19 @@ const TONE: Record<Tone, string> = {
 };
 
 /** Status chip theo design-system.md. */
-export function Chip({ tone = "neutral", children }: { tone?: Tone; children: React.ReactNode }) {
+export function Chip({
+  tone = "neutral",
+  className = "",
+  children,
+}: {
+  tone?: Tone;
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${TONE[tone]}`}>
+    <span
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${TONE[tone]} ${className}`}
+    >
       {children}
     </span>
   );
