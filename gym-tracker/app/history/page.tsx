@@ -27,7 +27,12 @@ const setSelect = {
 export default function HistoryPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <main className="mx-auto max-w-[480px] space-y-4 px-4 pt-4">
-      <h1 className="text-base font-semibold text-gray-900">Lịch sử tập</h1>
+      <div className="flex items-baseline justify-between">
+        <h1 className="text-base font-semibold text-gray-900">Lịch sử tập</h1>
+        <Link href="/progress" className="text-[13px] font-medium text-primary">
+          Xem tiến độ →
+        </Link>
+      </div>
       <Suspense fallback={<div className="h-[560px] animate-pulse rounded-lg bg-gray-100" aria-hidden />}>
         <History searchParams={searchParams} />
       </Suspense>

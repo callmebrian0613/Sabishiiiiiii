@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-export type WeightPoint = { date: string; kg: number }; // date = "YYYY-MM-DD", sắp xếp tăng dần
+/** date = "YYYY-MM-DD", sắp xếp tăng dần; note = dòng phụ trong tooltip (vd "80kg × 5") */
+export type TrendPoint = { date: string; value: number; note?: string };
 
 const RANGES = [
   { key: "30", label: "30 ngày", days: 30 },
@@ -19,12 +20,12 @@ const fmtDay = (ms: number) => {
   const d = new Date(ms);
   return `${d.getUTCDate()}/${d.getUTCMonth() + 1}`;
 };
-const fmtKg = (kg: number) => `${kg.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} kg`;
 
-/** Bước vạch trục Y "tròn": 0.5 / 1 / 2 / 5 / 10 kg — sao cho có ~3-5 vạch. */
+
+/** Bước vạch trục Y "tròn" (0.5 / 1 / 2 / 5 / 10 / 20 / 50) sao cho có ~3-5 vạch. */
 function niceTicks(min: number, max: number) {
   const span = Math.max(max - min, 1);
-  const step = [0.5, 1, 2, 5, 10].find((s) => span / s <= 4) ?? 20;
+  const step = [0.5, 1, 2, 5, 10, 20, 50, 100].find((s) => span / s <= 4) ?? 200;
   const lo = Math.floor(min / step) * step;
   const hi = Math.ceil(max / step) * step;
   const ticks: number[] = [];
@@ -33,12 +34,27 @@ function niceTicks(min: number, max: number) {
 }
 
 /**
- * Cân nặng theo thời gian — 1 chuỗi (không cần chú giải, tiêu đề đã nói),
+ * Biểu đồ đường theo thời gian (cân nặng, 1RM ước tính…) — 1 chuỗi (không cần chú giải, tiêu đề đã nói),
  * đường 2px + vùng tô 10%, chấm cuối có viền 2px màu nền, nhãn giá trị ở cuối,
  * lưới mảnh nhạt, đường dọc dò + tooltip (chuột, chạm, bàn phím ← →).
  */
-export function WeightChart({ points, today }: { points: WeightPoint[]; today: string }) {
-  const [range, setRange] = useState<(typeof RANGES)[number]["key"]>("30");
+export function TrendChart({
+  title,
+  points,
+  today,
+  unit,
+  decimals = 1,
+  defaultRange = "30",
+}: {
+  title: string;
+  points: TrendPoint[];
+  today: string;
+  unit: string;
+  decimals?: number;
+  defaultRange?: (typeof RANGES)[number]["key"];
+}) {
+  const fmt = (v: number) => `${v.toLocaleString("vi-VN", { maximumFractionDigits: decimals })} ${unit}`;
+  const [range, setRange] = useState<(typeof RANGES)[number]["key"]>(defaultRange);
   const [width, setWidth] = useState(340);
   const [hover, setHover] = useState<number | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -55,13 +71,13 @@ export function WeightChart({ points, today }: { points: WeightPoint[]; today: s
   const todayMs = toMs(today);
   const days = RANGES.find((r) => r.key === range)!.days;
   const data = useMemo(
-    () => points.filter((p) => todayMs - toMs(p.date) <= days * DAY).map((p) => ({ ms: toMs(p.date), kg: p.kg })),
+    () => points.filter((p) => todayMs - toMs(p.date) <= days * DAY).map((p) => ({ ms: toMs(p.date), v: p.value, note: p.note })),
     [points, todayMs, days],
   );
 
   const header = (
     <div className="flex items-center justify-between gap-2">
-      <h2 className="text-sm font-semibold text-gray-900">Cân nặng</h2>
+      <h2 className="text-sm font-semibold text-gray-900">{title}</h2>
       <div role="radiogroup" aria-label="Khoảng thời gian" className="flex rounded-md bg-gray-100 p-0.5">
         {RANGES.map((r) => (
           <button
@@ -89,23 +105,23 @@ export function WeightChart({ points, today }: { points: WeightPoint[]; today: s
       <section className="space-y-3 rounded-lg border border-gray-100 bg-white p-4">
         {header}
         <p className="py-8 text-center text-sm text-gray-600">
-          {points.length < 2 ? "Cần ít nhất 2 lần cân để vẽ biểu đồ." : "Chưa đủ dữ liệu trong khoảng này — thử “Tất cả”."}
+          {points.length < 2 ? "Cần ít nhất 2 lần ghi để vẽ biểu đồ." : "Chưa đủ dữ liệu trong khoảng này — thử “Tất cả”."}
         </p>
       </section>
     );
   }
 
   // Thang đo
-  const kgs = data.map((d) => d.kg);
-  const { lo, hi, ticks } = niceTicks(Math.min(...kgs), Math.max(...kgs));
+  const vals = data.map((d) => d.v);
+  const { lo, hi, ticks } = niceTicks(Math.min(...vals), Math.max(...vals));
   const x0 = data[0].ms;
   const x1 = Math.max(data.at(-1)!.ms, x0 + DAY);
   const plotW = width - PAD.left - PAD.right;
   const plotH = H - PAD.top - PAD.bottom;
   const sx = (ms: number) => PAD.left + ((ms - x0) / (x1 - x0)) * plotW;
-  const sy = (kg: number) => PAD.top + (1 - (kg - lo) / (hi - lo)) * plotH;
+  const sy = (v: number) => PAD.top + (1 - (v - lo) / (hi - lo)) * plotH;
 
-  const line = data.map((d, i) => `${i ? "L" : "M"}${sx(d.ms).toFixed(1)},${sy(d.kg).toFixed(1)}`).join("");
+  const line = data.map((d, i) => `${i ? "L" : "M"}${sx(d.ms).toFixed(1)},${sy(d.v).toFixed(1)}`).join("");
   const area = `${line}L${sx(data.at(-1)!.ms).toFixed(1)},${PAD.top + plotH}L${sx(x0).toFixed(1)},${PAD.top + plotH}Z`;
   const xTicks = [x0, x0 + (x1 - x0) / 2, x1];
   const last = data.at(-1)!;
@@ -122,7 +138,7 @@ export function WeightChart({ points, today }: { points: WeightPoint[]; today: s
     setHover(best);
   }
 
-  const change = last.kg - first.kg;
+  const change = last.v - first.v;
 
   return (
     <section className="space-y-3 rounded-lg border border-gray-100 bg-white p-4">
@@ -131,7 +147,7 @@ export function WeightChart({ points, today }: { points: WeightPoint[]; today: s
         {fmtDay(first.ms)} → {fmtDay(last.ms)}:{" "}
         <span className="font-semibold text-gray-900">
           {change > 0 ? "+" : ""}
-          {change.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} kg
+          {fmt(change)}
         </span>
       </p>
 
@@ -141,7 +157,7 @@ export function WeightChart({ points, today }: { points: WeightPoint[]; today: s
           height={H}
           role="img"
           tabIndex={0}
-          aria-label={`Biểu đồ cân nặng ${data.length} lần cân, từ ${fmtKg(first.kg)} ngày ${fmtDay(first.ms)} đến ${fmtKg(last.kg)} ngày ${fmtDay(last.ms)}. Dùng phím mũi tên để xem từng điểm.`}
+          aria-label={`Biểu đồ ${title.toLowerCase()}: ${data.length} điểm, từ ${fmt(first.v)} ngày ${fmtDay(first.ms)} đến ${fmt(last.v)} ngày ${fmtDay(last.ms)}. Dùng phím mũi tên để xem từng điểm.`}
           className="block outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
           onPointerMove={(e) => nearest(e.clientX)}
           onPointerDown={(e) => nearest(e.clientX)}
@@ -184,16 +200,16 @@ export function WeightChart({ points, today }: { points: WeightPoint[]; today: s
           <path d={line} fill="none" stroke="var(--primary-500)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
 
           {/* Chấm cuối + nhãn giá trị (chỉ nhãn điểm cuối, không ghi số trên mọi điểm) */}
-          <circle cx={sx(last.ms)} cy={sy(last.kg)} r={4} fill="var(--primary-500)" stroke="#fff" strokeWidth={2} />
-          <text x={sx(last.ms) + 8} y={sy(last.kg)} dy="0.32em" fontSize={12} fontWeight={600} fill="var(--gray-900)">
-            {last.kg.toLocaleString("vi-VN", { maximumFractionDigits: 1 })}
+          <circle cx={sx(last.ms)} cy={sy(last.v)} r={4} fill="var(--primary-500)" stroke="#fff" strokeWidth={2} />
+          <text x={sx(last.ms) + 8} y={sy(last.v)} dy="0.32em" fontSize={12} fontWeight={600} fill="var(--gray-900)">
+            {last.v.toLocaleString("vi-VN", { maximumFractionDigits: decimals })}
           </text>
 
           {/* Đường dò */}
           {h && (
             <g aria-hidden>
               <line x1={sx(h.ms)} x2={sx(h.ms)} y1={PAD.top} y2={PAD.top + plotH} stroke="var(--gray-300)" strokeWidth={1} />
-              <circle cx={sx(h.ms)} cy={sy(h.kg)} r={5} fill="var(--primary-500)" stroke="#fff" strokeWidth={2} />
+              <circle cx={sx(h.ms)} cy={sy(h.v)} r={5} fill="var(--primary-500)" stroke="#fff" strokeWidth={2} />
             </g>
           )}
         </svg>
@@ -203,11 +219,12 @@ export function WeightChart({ points, today }: { points: WeightPoint[]; today: s
             role="status"
             className="pointer-events-none absolute top-0 rounded-md border border-gray-100 bg-white px-2.5 py-1.5 shadow-md"
             style={{
-              left: Math.min(Math.max(sx(h.ms) - 56, 0), width - 112),
-              width: 112,
+              left: Math.min(Math.max(sx(h.ms) - 60, 0), width - 120),
+              width: 120,
             }}
           >
-            <p className="text-sm font-semibold text-gray-900">{fmtKg(h.kg)}</p>
+            <p className="text-sm font-semibold text-gray-900">{fmt(h.v)}</p>
+            {h.note && <p className="text-[11px] text-gray-700">{h.note}</p>}
             <p className="text-[11px] text-gray-600">
               {new Date(h.ms).toLocaleDateString("vi-VN", { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" })}
             </p>

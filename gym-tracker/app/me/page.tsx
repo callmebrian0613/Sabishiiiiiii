@@ -3,7 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { BodyLogForm, ProfileForm, type DayEntry } from "@/components/me/body-forms";
-import { WeightChart } from "@/components/me/weight-chart";
+import { TrendChart } from "@/components/charts/trend-chart";
 import { GOAL_LABEL } from "@/lib/labels";
 import { prisma } from "@/lib/prisma";
 import { CURRENT_USER_ID } from "@/lib/user";
@@ -104,7 +104,7 @@ async function Me({ searchParams }: { searchParams: SearchParams }) {
         />
       </dl>
 
-      <WeightChart points={weights.map((w) => ({ date: iso(w.date), kg: w.kg }))} today={today} />
+      <TrendChart title="Cân nặng" unit="kg" points={weights.map((w) => ({ date: iso(w.date), value: w.kg }))} today={today} />
 
       <BodyLogForm key={initialDate} entries={entries} today={today} initialDate={initialDate} />
 

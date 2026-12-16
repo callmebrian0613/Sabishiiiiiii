@@ -20,7 +20,7 @@ const TABS = [
   {
     href: "/history",
     label: "Lịch sử",
-    match: (p: string) => p.startsWith("/history"),
+    match: (p: string) => p.startsWith("/history") || p.startsWith("/progress"),
     icon: (
       <>
         <circle cx="12" cy="12" r="9" />
