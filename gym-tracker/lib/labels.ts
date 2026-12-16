@@ -70,6 +70,10 @@ export const EQUIPMENT_ACCESS_LABEL: Record<EquipmentAccess, string> = {
   BODYWEIGHT_ONLY: "Tay không",
 };
 
+/** Index = dayOfWeek - 1 (DB: 1=T2 … 7=CN). */
+export const WEEKDAY_SHORT = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+export const WEEKDAY_FULL = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"];
+
 /** Tên hiển thị: ưu tiên tên tiếng Việt nếu có. */
 export function displayName(ex: { name: string; nameVi: string | null }) {
   return ex.nameVi ?? ex.name;

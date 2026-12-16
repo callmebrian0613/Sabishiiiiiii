@@ -77,6 +77,17 @@ export async function getLibraryPage(f: LibraryFilters) {
 
 export type LibraryItem = Awaited<ReturnType<typeof getLibraryPage>>["items"][number];
 
+/** 1 dòng kết quả của GET /api/exercises (ô chọn bài khi sửa plan). */
+export type ExerciseSearchItem = {
+  slug: string;
+  name: string;
+  nameVi: string | null;
+  kind: ExerciseKind;
+  primaryMuscle: MuscleGroup;
+  equipment: Equipment;
+  image: string | null;
+};
+
 export function getExerciseBySlug(slug: string) {
   return prisma.exerciseLibrary.findUnique({ where: { slug } });
 }

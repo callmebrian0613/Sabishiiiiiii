@@ -3,10 +3,8 @@
 import { useTransition } from "react";
 import { choosePlan } from "@/app/actions/plan";
 import { Chip } from "@/components/chip";
-import { EQUIPMENT_ACCESS_LABEL, GOAL_LABEL, LEVEL_LABEL } from "@/lib/labels";
+import { EQUIPMENT_ACCESS_LABEL, GOAL_LABEL, LEVEL_LABEL, WEEKDAY_SHORT } from "@/lib/labels";
 import type { PlanSummary } from "@/lib/templates";
-
-const WEEKDAY = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 
 /** Thẻ plan template: mô tả, lịch tuần, lý do gợi ý, nút "Dùng plan này". */
 export function TemplateCard({
@@ -50,7 +48,7 @@ export function TemplateCard({
               d.restDay ? "bg-gray-50 text-gray-400" : "bg-primary-50 text-primary"
             }`}
           >
-            <span className="text-[11px] font-semibold">{WEEKDAY[d.dayOfWeek - 1]}</span>
+            <span className="text-[11px] font-semibold">{WEEKDAY_SHORT[d.dayOfWeek - 1]}</span>
             <span className="text-[10px]">{d.restDay ? "Nghỉ" : `${d.exerciseCount} bài`}</span>
           </li>
         ))}

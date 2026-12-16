@@ -5,12 +5,11 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Chip } from "@/components/chip";
-import { MUSCLE_LABEL, displayName } from "@/lib/labels";
+import { formatTarget } from "@/lib/format";
+import { MUSCLE_LABEL, WEEKDAY_FULL, displayName } from "@/lib/labels";
 import { todayDayOfWeek } from "@/lib/plan";
 import { prisma } from "@/lib/prisma";
 import { CURRENT_USER_ID } from "@/lib/user";
-
-const WEEKDAY_FULL = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"];
 
 export default function Home() {
   return (
@@ -91,6 +90,17 @@ async function Today() {
               </Chip>
             ))}
           </div>
+          {day.exercises.length === 0 && (
+            <div className="space-y-2 p-4 text-center">
+              <p className="text-sm text-gray-700">Hôm nay là ngày tập nhưng chưa có bài nào.</p>
+              <Link
+                href={`/plan/day/${dow}`}
+                className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-medium text-white"
+              >
+                Thêm bài cho hôm nay
+              </Link>
+            </div>
+          )}
           <ul className="divide-y divide-gray-100">
             {day.exercises.map((pe) => (
               <li key={pe.id}>
@@ -105,7 +115,7 @@ async function Today() {
                   </div>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-gray-900">{displayName(pe.library)}</p>
-                    <p className="text-xs text-gray-600">{target(pe)}</p>
+                    <p className="text-xs text-gray-600">{formatTarget(pe)}</p>
                   </div>
                 </Link>
               </li>
@@ -114,23 +124,20 @@ async function Today() {
         </section>
       )}
 
-      <Link href="/templates" className="flex min-h-11 items-center justify-center text-sm font-medium text-primary">
-        Đổi plan khác
-      </Link>
+      <div className="grid grid-cols-2 gap-2">
+        <Link
+          href="/plan"
+          className="flex min-h-11 items-center justify-center rounded-md border border-primary text-sm font-medium text-primary"
+        >
+          Xem cả tuần
+        </Link>
+        <Link
+          href={`/plan/day/${dow}`}
+          className="flex min-h-11 items-center justify-center rounded-md border border-primary text-sm font-medium text-primary"
+        >
+          Sửa hôm nay
+        </Link>
+      </div>
     </>
   );
-}
-
-function target(pe: {
-  targetSets: number | null;
-  targetReps: string | null;
-  targetDurationSec: number | null;
-  targetRestSec: number | null;
-}) {
-  const parts: string[] = [];
-  if (pe.targetSets && pe.targetReps) parts.push(`${pe.targetSets} × ${pe.targetReps}`);
-  else if (pe.targetSets && pe.targetDurationSec) parts.push(`${pe.targetSets} × ${pe.targetDurationSec}s`);
-  else if (pe.targetDurationSec) parts.push(`${Math.round(pe.targetDurationSec / 60)} phút`);
-  if (pe.targetRestSec) parts.push(`nghỉ ${pe.targetRestSec}s`);
-  return parts.join(" · ");
 }
