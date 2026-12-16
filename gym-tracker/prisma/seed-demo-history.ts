@@ -1,0 +1,227 @@
+// prisma/seed-demo-history.ts
+// Tạo lịch sử tập giả (để xem Lịch sử / thống kê có dữ liệu) dựa trên plan đang active.
+//
+//   npm run seed:demo                         → 1/12 đến hôm qua (mặc định)
+//   npm run seed:demo -- --from 2026-12-01 --to 2026-12-15
+//   npm run seed:demo -- --clear              → xóa toàn bộ dữ liệu demo
+//
+// Mọi buổi tạo ra có notes = "demo-data" → xóa được mà không đụng dữ liệu thật.
+// Chạy lại sẽ xóa demo cũ trước rồi tạo mới. Không tạo buổi vào ngày đã có buổi tập thật.
+
+import { PrismaClient } from "@prisma/client";
+
+const prisma = new PrismaClient();
+const USER = "default-user";
+const TAG = "demo-data";
+
+// Mức tạ khởi điểm (kg) theo bài — level trung bình/nâng cao. null = tự trọng (pull-up…)
+const BASE_KG: Record<string, number | null> = {
+  "Barbell_Bench_Press_-_Medium_Grip": 75,
+  Standing_Military_Press: 47.5,
+  Incline_Dumbbell_Press: 26, // mỗi tay
+  Triceps_Pushdown: 32.5,
+  Barbell_Deadlift: 125,
+  Pullups: null,
+  Bent_Over_Barbell_Row: 67.5,
+  Dumbbell_Bicep_Curl: 14,
+  Barbell_Squat: 95,
+  Romanian_Deadlift: 90,
+  Barbell_Walking_Lunge: 40,
+  Standing_Calf_Raises: 80,
+  Side_Lateral_Raise: 10,
+  Dumbbell_Flyes: 14,
+  "EZ-Bar_Skullcrusher": 30,
+  "Wide-Grip_Lat_Pulldown": 62.5,
+  Seated_Cable_Rows: 62.5,
+  Hammer_Curls: 16,
+  Leg_Press: 170,
+  Lying_Leg_Curls: 42.5,
+  Barbell_Hip_Thrust: 105,
+};
+
+// PRNG có seed → chạy lại ra cùng dữ liệu
+function rng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 2 ** 32;
+  };
+}
+
+function arg(name: string) {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > -1 ? process.argv[i + 1] : undefined;
+}
+
+/** "6-8" → [6,8]; "max" → [6,12]; "12/leg" → [12,12]; "5" → [5,5] */
+function repRange(r: string | null): [number, number] {
+  if (!r) return [8, 12];
+  if (r === "max") return [6, 12];
+  const n = r.match(/\d+/g)?.map(Number) ?? [10];
+  return [n[0], n[1] ?? n[0]];
+}
+
+/** Làm tròn theo bước tạ thực tế: thanh đòn/máy 2.5kg, tạ đơn 1kg, nhẹ 0.5kg */
+function roundKg(kg: number, base: number) {
+  const step = base >= 40 ? 2.5 : base >= 12 ? 1 : 0.5;
+  return Math.round(kg / step) * step;
+}
+
+async function clear() {
+  const r = await prisma.workoutSession.deleteMany({ where: { userId: USER, notes: TAG } });
+  return r.count;
+}
+
+async function main() {
+  if (process.argv.includes("--clear")) {
+    console.log(`🧹 Đã xóa ${await clear()} buổi demo`);
+    return;
+  }
+
+  const today = new Date();
+  const from = arg("from") ?? `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-01`;
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  const to = arg("to") ?? `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, "0")}-${String(yesterday.getDate()).padStart(2, "0")}`;
+
+  const plan = await prisma.workoutPlan.findFirst({
+    where: { userId: USER, active: true },
+    orderBy: { createdAt: "desc" },
+    include: {
+      planDays: {
+        include: { exercises: { orderBy: { orderIdx: "asc" }, include: { library: true } } },
+      },
+    },
+  });
+  if (!plan) throw new Error("Chưa có plan active — chọn plan trước (onboarding / templates)");
+
+  const removed = await clear();
+  if (removed) console.log(`🧹 Xóa ${removed} buổi demo cũ`);
+
+  const treadmill = await prisma.exerciseLibrary.findUnique({ where: { slug: "treadmill-running" } });
+  const user = await prisma.user.findUnique({ where: { id: USER } });
+  const rand = rng(20261201);
+  const [fy, fm, fd] = from.split("-").map(Number);
+  const [ty, tm, td] = to.split("-").map(Number);
+  const start = new Date(fy, fm - 1, fd);
+  const end = new Date(ty, tm - 1, td);
+
+  let made = 0;
+  let skipped = 0;
+  for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    const dow = d.getDay() === 0 ? 7 : d.getDay();
+    const day = plan.planDays.find((p) => p.dayOfWeek === dow);
+    if (!day || day.restDay || day.exercises.length === 0) continue;
+
+    const dateOnly = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    const real = await prisma.workoutSession.count({ where: { userId: USER, date: dateOnly } });
+    if (real > 0) continue; // ngày đã có buổi thật → không chèn demo
+
+    if (rand() < 0.15) {
+      skipped++; // ~15% buổi bị bỏ, cho giống thật
+      continue;
+    }
+
+    const week = Math.floor((d.getTime() - start.getTime()) / (7 * 86400000)); // tuần thứ mấy → tăng tạ
+    const startedAt = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 17 + Math.floor(rand() * 3), Math.floor(rand() * 60));
+    let t = startedAt.getTime() + (5 + rand() * 5) * 60000; // khởi động 5-10 phút
+
+    const sets: {
+      libraryId: string;
+      setNumber: number;
+      weightKg: number | null;
+      reps: number | null;
+      rpe: number | null;
+      durationSec: number | null;
+      distanceM: number | null;
+      avgHeartRate: number | null;
+      maxHeartRate: number | null;
+      caloriesBurned: number | null;
+      incline: number | null;
+      avgPaceSecPerKm: number | null;
+      restSec: number | null;
+      completedAt: Date;
+    }[] = [];
+
+    for (const pe of day.exercises) {
+      const lib = pe.library;
+      const nSets = pe.targetSets ?? 3;
+      const [lo, hi] = repRange(pe.targetReps);
+      const base = BASE_KG[lib.slug] === undefined ? 20 : BASE_KG[lib.slug];
+      const kg = base == null ? null : roundKg(base * (1 + 0.025 * week) + (rand() < 0.2 ? -2.5 : 0), base);
+      const restTarget = pe.targetRestSec ?? lib.defaultRestSec ?? user?.defaultRestSec ?? 90;
+
+      for (let n = 1; n <= nSets; n++) {
+        // Reps: set đầu gần trần, set cuối hụt 1-2 rep
+        const fatigue = Math.floor(((n - 1) / Math.max(1, nSets - 1)) * 2 + rand());
+        const reps = Math.max(lo - 1, Math.min(hi, hi - fatigue - Math.floor(rand() * 2)));
+        const isLastSetOfSession = pe === day.exercises.at(-1) && n === nSets;
+        const rest = isLastSetOfSession ? null : Math.max(30, Math.round(restTarget + (rand() * 45 - 15)));
+        t += (30 + rand() * 30) * 1000; // thời gian thực hiện set
+        sets.push({
+          libraryId: lib.id,
+          setNumber: n,
+          weightKg: kg,
+          reps,
+          rpe: Math.min(10, 7 + Math.floor(((n - 1) / Math.max(1, nSets - 1)) * 2 + rand() * 1.2)),
+          durationSec: null,
+          distanceM: null,
+          avgHeartRate: null,
+          maxHeartRate: null,
+          caloriesBurned: null,
+          incline: null,
+          avgPaceSecPerKm: null,
+          restSec: rest,
+          completedAt: new Date(t),
+        });
+        t += (rest ?? 0) * 1000;
+      }
+      t += (60 + rand() * 90) * 1000; // chuyển bài
+    }
+
+    // Thỉnh thoảng chạy treadmill cuối buổi chân
+    const legDay = day.exercises.some((e) => ["QUADS", "HAMSTRINGS", "GLUTES"].includes(e.library.primaryMuscle));
+    if (treadmill && legDay && rand() < 0.6) {
+      const durationSec = (15 + Math.floor(rand() * 6)) * 60;
+      const pace = 330 + Math.floor(rand() * 60); // 5:30-6:30/km
+      t += durationSec * 1000;
+      sets.push({
+        libraryId: treadmill.id,
+        setNumber: 1,
+        weightKg: null,
+        reps: null,
+        rpe: null,
+        durationSec,
+        distanceM: Math.round((durationSec / pace) * 1000),
+        avgHeartRate: 138 + Math.floor(rand() * 15),
+        maxHeartRate: 160 + Math.floor(rand() * 15),
+        caloriesBurned: Math.round(durationSec / 60) * 11,
+        incline: 1,
+        avgPaceSecPerKm: pace,
+        restSec: null,
+        completedAt: new Date(t),
+      });
+    }
+
+    await prisma.workoutSession.create({
+      data: {
+        userId: USER,
+        planDayId: day.id,
+        date: dateOnly,
+        startedAt,
+        endedAt: new Date(t + (2 + rand() * 4) * 60000),
+        notes: TAG,
+        sets: { create: sets },
+      },
+    });
+    made++;
+    console.log(`  ✓ ${dateOnly.toISOString().slice(0, 10)} ${day.label ?? ""} — ${sets.length} set`);
+  }
+  console.log(`✓ Tạo ${made} buổi demo (${from} → ${to}), bỏ ${skipped} buổi cho giống thật`);
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
+  .finally(() => prisma.$disconnect());

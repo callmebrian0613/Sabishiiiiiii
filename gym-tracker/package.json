@@ -10,7 +10,8 @@
     "db:seed": "prisma db seed",
     "db:migrate": "prisma migrate dev",
     "db:studio": "prisma studio",
-    "seed": "tsx prisma/seed.ts && tsx prisma/seed-templates.ts"
+    "seed": "tsx prisma/seed.ts && tsx prisma/seed-templates.ts",
+    "seed:demo": "tsx prisma/seed-demo-history.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
