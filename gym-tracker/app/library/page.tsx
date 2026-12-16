@@ -13,7 +13,19 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 export default function LibraryPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <main className="mx-auto max-w-[480px] space-y-4 px-4 pt-4">
-      <h1 className="text-base font-semibold text-gray-900">Thư viện bài tập</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-base font-semibold text-gray-900">Thư viện bài tập</h1>
+        <Link
+          href="/library/body"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-primary px-3 text-sm font-medium text-primary"
+        >
+          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+            <circle cx="12" cy="4.5" r="2" />
+            <path d="M12 7v7m0 0-3 7m3-7 3 7M6 10l6-2 6 2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          Chọn theo cơ
+        </Link>
+      </div>
 
       <Suspense fallback={<div className="h-[164px]" />}>
         <FilterBar />
