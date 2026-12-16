@@ -1,0 +1,116 @@
+@import "tailwindcss";
+
+/*
+ * VizHIS design tokens — Tailwind v4.
+ * Tailwind v4 không dùng tailwind.config.ts: token khai báo trong @theme bên dưới
+ * sinh ra class tương ứng (bg-primary, bg-primary-400, text-gray-700, bg-success-bg...).
+ * Nguồn palette: design-system.md
+ */
+
+:root {
+  /* Raw palette — dùng được trực tiếp qua var(--primary-500)... */
+  --primary-900: #0d236e; --primary-800: #163485; --primary-700: #234ba6;
+  --primary-600: #3366c6; --primary-500: #2771e7; --primary-400: #5d92e8;
+  --primary-300: #90cdf7; --primary-200: #b6d9fc; --primary-100: #daedfd;
+  --primary-50:  #eff8ff; --primary-0:   #f6fbff;
+
+  --gray-900: #1b1c1e; --gray-800: #2d2f31; --gray-700: #484c4f;
+  --gray-600: #6d7176; --gray-500: #91979e; --gray-400: #b5bdc5;
+  --gray-300: #cfd4d9; --gray-200: #dee1e5; --gray-100: #edeff1;
+  --gray-50:  #f8f8f9;
+
+  --red-500: #ee2d2d;    --red-0: #ffe6e5;
+  --green-500: #3eac57;  --green-0: #e0fde0;
+  --orange-500: #ff8a5a; --orange-0: #fff8da;
+  --yellow-500: #e4b31e; --yellow-0: #fffde9;
+
+  /* Semantic */
+  --bg-page: #fafafa;
+  --bg-card: #ffffff;
+  --bg-table-header: var(--gray-50);
+  --bg-input-disabled: var(--gray-100);
+  --border-line: var(--gray-100);
+  --border-field: var(--gray-200);
+  --border-active: var(--primary-400);
+  --text-body: var(--gray-800);
+  --text-label: var(--gray-700);
+  --text-emphasized: var(--gray-900);
+  --text-placeholder: var(--gray-400);
+}
+
+@theme inline {
+  --font-sans: var(--font-poppins), system-ui, sans-serif;
+
+  /* Primary — bg-primary = #2771e7 */
+  --color-primary: var(--primary-500);
+  --color-primary-foreground: #ffffff;
+  --color-primary-0: var(--primary-0);
+  --color-primary-50: var(--primary-50);
+  --color-primary-100: var(--primary-100);
+  --color-primary-200: var(--primary-200);
+  --color-primary-300: var(--primary-300);
+  --color-primary-400: var(--primary-400);
+  --color-primary-500: var(--primary-500);
+  --color-primary-600: var(--primary-600);
+  --color-primary-700: var(--primary-700);
+  --color-primary-800: var(--primary-800);
+  --color-primary-900: var(--primary-900);
+
+  /* Gray — ghi đè gray mặc định của Tailwind */
+  --color-gray-50: var(--gray-50);
+  --color-gray-100: var(--gray-100);
+  --color-gray-200: var(--gray-200);
+  --color-gray-300: var(--gray-300);
+  --color-gray-400: var(--gray-400);
+  --color-gray-500: var(--gray-500);
+  --color-gray-600: var(--gray-600);
+  --color-gray-700: var(--gray-700);
+  --color-gray-800: var(--gray-800);
+  --color-gray-900: var(--gray-900);
+
+  /* Functional / status chip */
+  --color-success: var(--green-500);
+  --color-success-bg: var(--green-0);
+  --color-warning: var(--orange-500);
+  --color-warning-bg: var(--orange-0);
+  --color-pending: var(--yellow-500);
+  --color-pending-bg: var(--yellow-0);
+  --color-danger: var(--red-500);
+  --color-danger-bg: var(--red-0);
+  --color-info: var(--primary-500);
+  --color-info-bg: var(--primary-0);
+
+  /* Semantic (shadcn/ui dùng các tên này) */
+  --color-background: var(--bg-page);
+  --color-foreground: var(--text-emphasized);
+  --color-card: var(--bg-card);
+  --color-card-foreground: var(--text-emphasized);
+  --color-muted: var(--gray-50);
+  --color-muted-foreground: var(--gray-700);
+  --color-accent: var(--primary-50);
+  --color-accent-foreground: var(--primary-500);
+  --color-destructive: var(--red-500);
+  --color-border: var(--gray-100);
+  --color-input: var(--gray-200);
+  --color-ring: var(--primary-400);
+
+  /* Bo góc — tối đa rounded-lg cho card/form */
+  --radius-lg: 0.5rem;
+  --radius-md: calc(0.5rem - 2px);
+  --radius-sm: calc(0.5rem - 4px);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--bg-page);
+    color: var(--text-body);
+    font-size: 14px;
+  }
+  /* Border mặc định dùng màu line của VizHIS */
+  *, ::before, ::after {
+    border-color: var(--border-line);
+  }
+}

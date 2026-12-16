@@ -1,0 +1,343 @@
+// Prisma schema cho Gym Tracker
+// Copy vào prisma/schema.prisma rồi:
+//   npx prisma migrate dev --name init
+//   npx prisma db seed
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// =====================================================
+// ENUMS
+// =====================================================
+enum MuscleGroup {
+  CHEST
+  BACK
+  SHOULDERS
+  BICEPS
+  TRICEPS
+  QUADS
+  HAMSTRINGS
+  GLUTES
+  CALVES
+  ABS
+  FOREARMS
+  TRAPS
+  FULL_BODY
+  CARDIO
+}
+
+enum Level {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum Equipment {
+  BARBELL
+  DUMBBELL
+  MACHINE
+  CABLE
+  BODYWEIGHT
+  KETTLEBELL
+  BAND
+  TREADMILL
+  STATIONARY_BIKE
+  ELLIPTICAL
+  ROWING_MACHINE
+  STAIR_CLIMBER
+  JUMP_ROPE
+  OUTDOOR
+  OTHER
+}
+
+enum Mechanic {
+  COMPOUND
+  ISOLATION
+}
+
+enum Force {
+  PUSH
+  PULL
+  STATIC
+}
+
+enum ExerciseKind {
+  STRENGTH
+  CARDIO
+  STRETCHING
+  PLYOMETRIC
+  STRONGMAN
+}
+
+enum Goal {
+  BUILD_MUSCLE       // tăng cơ
+  LOSE_FAT           // giảm mỡ
+  STRENGTH           // tăng sức mạnh
+  ENDURANCE          // tăng sức bền
+  GENERAL_FITNESS    // sức khỏe tổng quát
+}
+
+enum EquipmentAccess {
+  FULL_GYM           // phòng gym đầy đủ máy + tạ
+  HOME_WITH_WEIGHTS  // tạ đơn + ghế ở nhà
+  BODYWEIGHT_ONLY    // chỉ tập tay không
+}
+
+// =====================================================
+// USER
+// =====================================================
+model User {
+  id                String             @id @default(cuid())
+  name              String
+  heightCm          Float?
+  startWeightKg     Float?
+
+  // Onboarding — dùng để suggest plan
+  level             Level?
+  goal              Goal?
+  equipmentAccess   EquipmentAccess?
+  daysPerWeek       Int?               // 3-6
+  sessionMinutes    Int?               // 30/45/60/90
+  onboardingDone    Boolean            @default(false)
+
+  defaultRestSec    Int                @default(90)
+  createdAt         DateTime           @default(now())
+
+  plans             WorkoutPlan[]
+  sessions          WorkoutSession[]
+  bodyMetrics       BodyMetric[]
+  dailyCalories     DailyCalorie[]
+}
+
+// =====================================================
+// EXERCISE LIBRARY
+// =====================================================
+model ExerciseLibrary {
+  id                   String        @id @default(cuid())
+  slug                 String        @unique
+  name                 String
+  nameVi               String?
+  kind                 ExerciseKind  @default(STRENGTH)
+  primaryMuscle        MuscleGroup
+  secondaryMuscles     MuscleGroup[]
+  level                Level         @default(BEGINNER)
+  equipment            Equipment     @default(BARBELL)
+  mechanic             Mechanic?
+  force                Force?
+  category             String?
+  instructions         String[]
+  instructionsVi       String[]
+  images               String[]
+  videoUrl             String?
+  videoThumbUrl        String?
+  defaultRestSec       Int?
+  defaultDurationSec   Int?
+  isCustom             Boolean       @default(false)
+  createdAt            DateTime      @default(now())
+
+  planExercises        PlanExercise[]
+  templateExercises    TemplateExercise[]
+  sessionSets          SessionSet[]
+
+  @@index([primaryMuscle, level])
+  @@index([kind])
+  @@index([slug])
+}
+
+// =====================================================
+// WORKOUT PLAN TEMPLATE — seed sẵn, dùng để suggest
+// =====================================================
+model WorkoutPlanTemplate {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  name            String                    // "Beginner Full Body 3 ngày"
+  nameVi          String?
+  description     String   @db.Text
+  descriptionVi   String?  @db.Text
+
+  // Match với onboarding của user
+  level           Level
+  goal            Goal
+  equipmentAccess EquipmentAccess
+  daysPerWeek     Int                       // 3/4/5/6
+  sessionMinutes  Int                       // 30/45/60/90
+
+  popularity      Int      @default(0)      // càng cao càng ưu tiên khi match
+
+  days            TemplatePlanDay[]
+
+  @@index([level, goal, daysPerWeek])
+}
+
+model TemplatePlanDay {
+  id            String        @id @default(cuid())
+  templateId    String
+  dayOfWeek     Int                         // 1=Mon, 7=Sun
+  muscleGroups  MuscleGroup[]
+  restDay       Boolean       @default(false)
+  label         String?                     // vd "Push A", "Lower Body"
+
+  template      WorkoutPlanTemplate   @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  exercises     TemplateExercise[]
+
+  @@unique([templateId, dayOfWeek])
+}
+
+model TemplateExercise {
+  id                 String   @id @default(cuid())
+  templateDayId      String
+  libraryId          String
+  orderIdx           Int
+  targetSets         Int?
+  targetReps         String?
+  targetRestSec      Int?
+  targetDurationSec  Int?
+  targetDistanceM    Float?
+  notes              String?
+
+  templateDay        TemplatePlanDay   @relation(fields: [templateDayId], references: [id], onDelete: Cascade)
+  library            ExerciseLibrary   @relation(fields: [libraryId], references: [id])
+
+  @@index([templateDayId, orderIdx])
+}
+
+// =====================================================
+// WORKOUT PLAN (của user, có thể clone từ template)
+// =====================================================
+model WorkoutPlan {
+  id             String   @id @default(cuid())
+  userId         String
+  name           String
+  weekStart      DateTime @db.Date
+  active         Boolean  @default(true)
+  fromTemplateId String?             // slug template đã clone từ (nếu có)
+  createdAt      DateTime @default(now())
+
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planDays       PlanDay[]
+
+  @@index([userId, active])
+}
+
+model PlanDay {
+  id            String   @id @default(cuid())
+  planId        String
+  dayOfWeek     Int
+  muscleGroups  MuscleGroup[]
+  restDay       Boolean  @default(false)
+  label         String?
+
+  plan          WorkoutPlan      @relation(fields: [planId], references: [id], onDelete: Cascade)
+  exercises     PlanExercise[]
+  sessions      WorkoutSession[]
+
+  @@unique([planId, dayOfWeek])
+}
+
+model PlanExercise {
+  id                 String   @id @default(cuid())
+  planDayId          String
+  libraryId          String
+  orderIdx           Int
+  targetSets         Int?
+  targetReps         String?
+  targetRestSec      Int?
+  targetDurationSec  Int?
+  targetDistanceM    Float?
+  targetHeartRate    Int?
+  notes              String?
+
+  planDay            PlanDay          @relation(fields: [planDayId], references: [id], onDelete: Cascade)
+  library            ExerciseLibrary  @relation(fields: [libraryId], references: [id])
+
+  @@index([planDayId, orderIdx])
+}
+
+// =====================================================
+// WORKOUT SESSION
+// =====================================================
+model WorkoutSession {
+  id          String    @id @default(cuid())
+  userId      String
+  date        DateTime  @db.Date
+  planDayId   String?
+  notes       String?
+  startedAt   DateTime?
+  endedAt     DateTime?
+  createdAt   DateTime  @default(now())
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planDay     PlanDay?     @relation(fields: [planDayId], references: [id], onDelete: SetNull)
+  sets        SessionSet[]
+
+  @@index([userId, date])
+}
+
+model SessionSet {
+  id              String   @id @default(cuid())
+  sessionId       String
+  libraryId       String
+  setNumber       Int
+
+  weightKg        Float?
+  reps            Int?
+  rpe             Int?
+
+  durationSec     Int?
+  distanceM       Float?
+  avgHeartRate    Int?
+  maxHeartRate    Int?
+  caloriesBurned  Int?
+  incline         Float?
+  resistanceLevel Int?
+  avgPaceSecPerKm Int?
+
+  restSec         Int?
+  completedAt     DateTime?
+  notes           String?
+
+  session         WorkoutSession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  exercise        ExerciseLibrary  @relation(fields: [libraryId], references: [id])
+
+  @@index([sessionId])
+  @@index([libraryId])
+}
+
+// =====================================================
+// BODY METRICS
+// =====================================================
+model BodyMetric {
+  id         String   @id @default(cuid())
+  userId     String
+  date       DateTime @db.Date
+  weightKg   Float?
+  thighCm    Float?
+  armCm      Float?
+  chestCm    Float?
+  calfCm     Float?
+  waistCm    Float?
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId, date])
+}
+
+model DailyCalorie {
+  id          String   @id @default(cuid())
+  userId      String
+  date        DateTime @db.Date
+  caloriesIn  Int?
+  caloriesOut Int?
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId, date])
+}
