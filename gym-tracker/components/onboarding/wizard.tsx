@@ -3,10 +3,10 @@
 import type { EquipmentAccess, Goal, Level } from "@prisma/client";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { choosePlan, suggestPlans, type SuggestedPlan } from "@/app/onboarding/actions";
-import { Chip } from "@/components/chip";
-import { LEVEL_LABEL } from "@/lib/labels";
+import { suggestPlans } from "@/app/onboarding/actions";
+import { TemplateCard } from "@/components/plan/template-card";
 import type { OnboardingAnswers } from "@/lib/plan-match";
+import type { PlanSummary } from "@/lib/templates";
 
 type Draft = Partial<OnboardingAnswers>;
 
@@ -32,17 +32,15 @@ const EQUIPMENT: { value: EquipmentAccess; title: string; hint: string }[] = [
 
 const DAYS = [3, 4, 5, 6];
 const MINUTES = [30, 45, 60, 90];
-const WEEKDAY = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 
 const STEPS = ["Level", "Mục tiêu", "Dụng cụ", "Lịch tập"] as const;
 
 export function OnboardingWizard({ initial, hasActivePlan }: { initial: Draft; hasActivePlan: boolean }) {
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<Draft>(initial);
-  const [results, setResults] = useState<SuggestedPlan[] | null>(null);
+  const [results, setResults] = useState<PlanSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const [choosing, setChoosing] = useState<string | null>(null);
 
   const set = (patch: Draft) => setDraft((d) => ({ ...d, ...patch }));
   const canNext = [
@@ -64,22 +62,8 @@ export function OnboardingWizard({ initial, hasActivePlan }: { initial: Draft; h
     });
   }
 
-  function pick(slug: string) {
-    setChoosing(slug);
-    startTransition(() => choosePlan(slug)); // action tự redirect về Home
-  }
-
   if (results) {
-    return (
-      <Results
-        results={results}
-        hasActivePlan={hasActivePlan}
-        pending={pending}
-        choosing={choosing}
-        onPick={pick}
-        onBack={() => setResults(null)}
-      />
-    );
+    return <Results results={results} hasActivePlan={hasActivePlan} onBack={() => setResults(null)} />;
   }
 
   return (
@@ -256,16 +240,10 @@ function Segmented({
 function Results({
   results,
   hasActivePlan,
-  pending,
-  choosing,
-  onPick,
   onBack,
 }: {
-  results: SuggestedPlan[];
+  results: PlanSummary[];
   hasActivePlan: boolean;
-  pending: boolean;
-  choosing: string | null;
-  onPick: (slug: string) => void;
   onBack: () => void;
 }) {
   return (
@@ -282,71 +260,33 @@ function Results({
       {results.length === 0 && (
         <div className="space-y-3 rounded-lg border border-gray-100 bg-white p-4">
           <p className="text-sm text-gray-800">
-            Hiện chưa có template nào khớp với lựa chọn của bạn. Bạn có thể tự tạo plan từ thư viện bài tập.
+            Hiện chưa có template nào khớp với lựa chọn của bạn. Bạn có thể xem toàn bộ plan mẫu, hoặc tự tạo plan.
           </p>
           <Link
-            href="/plan/new"
+            href="/templates"
             className="flex min-h-12 items-center justify-center rounded-md bg-primary text-sm font-medium text-white"
           >
+            Xem tất cả plan mẫu
+          </Link>
+          <Link href="/plan/new" className="flex min-h-11 items-center justify-center text-sm font-medium text-primary">
             Tự tạo plan
           </Link>
         </div>
       )}
 
       {results.map((p, i) => (
-        <article key={p.slug} className="space-y-3 rounded-lg border border-gray-100 bg-white p-4">
-          <header className="space-y-1.5">
-            {i === 0 && <Chip tone="success">Hợp nhất</Chip>}
-            <h3 className="text-sm font-semibold text-gray-900">{p.name}</h3>
-            <p className="text-[13px] leading-relaxed text-gray-700">{p.description}</p>
-          </header>
-
-          <div className="flex flex-wrap gap-1.5">
-            <Chip tone="primary">{p.daysPerWeek} buổi/tuần</Chip>
-            <Chip>{p.sessionMinutes} phút/buổi</Chip>
-            <Chip>{LEVEL_LABEL[p.level]}</Chip>
-          </div>
-
-          {/* Lịch tuần */}
-          <ol className="grid grid-cols-7 gap-1" aria-label="Lịch tuần">
-            {p.days.map((d) => (
-              <li
-                key={d.dayOfWeek}
-                className={`flex flex-col items-center rounded-md px-0.5 py-1.5 ${
-                  d.restDay ? "bg-gray-50 text-gray-400" : "bg-primary-50 text-primary"
-                }`}
-              >
-                <span className="text-[11px] font-semibold">{WEEKDAY[d.dayOfWeek - 1]}</span>
-                <span className="text-[10px]">{d.restDay ? "Nghỉ" : `${d.exerciseCount} bài`}</span>
-              </li>
-            ))}
-          </ol>
-
-          {p.reasons.length > 0 && (
-            <ul className="flex flex-wrap gap-1.5" aria-label="Lý do gợi ý">
-              {p.reasons.map((r) => (
-                <li key={r}>
-                  <Chip tone="success">✓ {r}</Chip>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <button
-            type="button"
-            onClick={() => onPick(p.slug)}
-            disabled={pending}
-            className="min-h-12 w-full rounded-md bg-primary text-sm font-medium text-white active:bg-primary-600 disabled:bg-primary-200"
-          >
-            {choosing === p.slug ? "Đang tạo plan…" : "Dùng plan này"}
-          </button>
-        </article>
+        <TemplateCard key={p.slug} plan={p} badge={i === 0 ? "Hợp nhất" : undefined} />
       ))}
+
+      {results.length > 0 && (
+        <Link href="/templates" className="flex min-h-11 items-center justify-center text-sm font-medium text-primary">
+          Xem tất cả plan mẫu
+        </Link>
+      )}
 
       <button
         type="button"
         onClick={onBack}
-        disabled={pending}
         className="min-h-12 w-full rounded-md border border-primary text-sm font-medium text-primary"
       >
         Sửa câu trả lời

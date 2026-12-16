@@ -56,8 +56,8 @@ async function Today() {
         >
           Gợi ý plan cho tôi
         </Link>
-        <Link href="/library" className="flex min-h-11 items-center justify-center text-sm font-medium text-primary">
-          Xem thư viện bài tập
+        <Link href="/templates" className="flex min-h-11 items-center justify-center text-sm font-medium text-primary">
+          Tự chọn từ plan mẫu
         </Link>
       </section>
     );
@@ -114,7 +114,7 @@ async function Today() {
         </section>
       )}
 
-      <Link href="/onboarding" className="flex min-h-11 items-center justify-center text-sm font-medium text-primary">
+      <Link href="/templates" className="flex min-h-11 items-center justify-center text-sm font-medium text-primary">
         Đổi plan khác
       </Link>
     </>
