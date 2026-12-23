@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { estimateFoodFromPhoto, type AiFoodItem } from "@/lib/ai/food-vision";
-import { FieldError, oneOf, parseDate } from "@/lib/form";
+import { FieldError, oneOf, parseDate, text } from "@/lib/form";
 import { MEAL_SLOTS } from "@/lib/nutrition";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/user";
@@ -37,7 +37,13 @@ export async function estimatePhoto(_prev: PhotoState, fd: FormData): Promise<Ph
     const mt = String(fd.get("mediaType") ?? "");
     if (!(MEDIA_TYPES as readonly string[]).includes(mt)) throw new FieldError("Định dạng ảnh không hỗ trợ");
 
-    const out = await estimateFoodFromPhoto(base64, mt as MediaType);
+    // Mô tả người dùng tự gõ — ảnh không cho biết món nấu/gọi thế nào
+    const hint = {
+      name: text(fd, "hintName", 100, "Tên món"),
+      note: text(fd, "hintNote", 300, "Ghi chú"),
+    };
+
+    const out = await estimateFoodFromPhoto(base64, mt as MediaType, hint);
     if (!out.ok) return { error: out.error };
 
     const { isFood, items, note } = out.result;

@@ -59,6 +59,10 @@ export function PhotoEstimate({ date, slot, backTo }: { date: string; slot: stri
   const [preview, setPreview] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  // Mô tả do người dùng gõ. Ảnh không cho biết món nấu/gọi thế nào — "không bánh phở"
+  // làm tinh bột tụt gần hết mà nhìn ảnh không đoán ra được.
+  const [hintName, setHintName] = useState("");
+  const [hintNote, setHintNote] = useState("");
 
   const [state, estimate, estimating] = useActionState(estimatePhoto, null as PhotoState);
   const [saveState, save, saving] = useActionState(async (prev: PhotoState, fd: FormData) => {
@@ -67,6 +71,16 @@ export function PhotoEstimate({ date, slot, backTo }: { date: string; slot: stri
     return res;
   }, null as PhotoState);
 
+  /** Gửi ảnh + mô tả hiện tại cho AI. Dùng cho cả lần chụp đầu lẫn lần đoán lại. */
+  function run(base64: string) {
+    const fd = new FormData();
+    fd.set("image", base64);
+    fd.set("mediaType", "image/jpeg");
+    fd.set("hintName", hintName);
+    fd.set("hintNote", hintNote);
+    estimate(fd);
+  }
+
   async function onPick(file: File | undefined) {
     if (!file) return;
     setLocalError(null);
@@ -74,16 +88,20 @@ export function PhotoEstimate({ date, slot, backTo }: { date: string; slot: stri
     try {
       const { base64, preview: url } = await shrink(file);
       setPreview(url);
-      const fd = new FormData();
-      fd.set("image", base64);
-      fd.set("mediaType", "image/jpeg");
-      estimate(fd);
+      run(base64);
     } catch {
       setLocalError("Không đọc được ảnh này. Thử ảnh khác.");
     } finally {
       setReading(false);
       if (fileRef.current) fileRef.current.value = ""; // cho phép chọn lại cùng một ảnh
     }
+  }
+
+  /** Đoán lại cùng tấm ảnh đó với mô tả vừa sửa. Tốn thêm một lần gọi API. */
+  function rerun() {
+    if (!preview) return;
+    setLocalError(null);
+    run(preview.slice(preview.indexOf(",") + 1));
   }
 
   const items: AiFoodItem[] = state && "ok" in state && state.ok ? state.items : [];
@@ -100,6 +118,36 @@ export function PhotoEstimate({ date, slot, backTo }: { date: string; slot: stri
         className="sr-only"
         onChange={(e) => onPick(e.target.files?.[0])}
       />
+
+      {/* Mô tả — thứ ảnh không nói được. Để TRƯỚC nút chụp để người dùng điền khi còn nhớ. */}
+      <div className="space-y-2 rounded-lg bg-gray-50 p-3">
+        <label className="block">
+          <span className="mb-1 block text-[13px] font-medium text-gray-700">Món gì? (nếu chú biết)</span>
+          <input
+            type="text"
+            value={hintName}
+            onChange={(e) => setHintName(e.target.value)}
+            maxLength={100}
+            placeholder="Phở bò tái nạm"
+            className="min-h-11 w-full rounded-lg border border-gray-200 bg-white px-3 text-base text-gray-900"
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-[13px] font-medium text-gray-700">Nấu/gọi thế nào?</span>
+          <textarea
+            value={hintNote}
+            onChange={(e) => setHintNote(e.target.value)}
+            maxLength={300}
+            rows={2}
+            placeholder="không bánh phở, nhiều thịt, ít béo"
+            className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-base leading-relaxed text-gray-900"
+          />
+        </label>
+        <p className="text-[12px] leading-relaxed text-gray-600">
+          Ảnh không cho biết món được nấu thế nào. Chú ghi &ldquo;không bánh phở&rdquo; thì AI bỏ hẳn phần tinh bột
+          đó — nhìn ảnh không bao giờ đoán ra. Càng cụ thể, con số càng sát.
+        </p>
+      </div>
 
       <button
         type="button"
@@ -138,7 +186,19 @@ export function PhotoEstimate({ date, slot, backTo }: { date: string; slot: stri
             <p className="text-[13px] text-gray-600">{state.note}</p>
           )}
 
-          <ul className="space-y-3">
+          {/* Xem kết quả rồi mới nhớ ra chi tiết — sửa mô tả ở trên rồi bấm đây */}
+          <button
+            type="button"
+            onClick={rerun}
+            disabled={busy}
+            className="min-h-11 w-full rounded-lg border border-gray-200 text-[13px] font-medium text-gray-700 disabled:opacity-60"
+          >
+            Sửa mô tả ở trên rồi đoán lại (tốn thêm 1 lần gọi AI)
+          </button>
+
+          {/* key đổi theo nội dung kết quả: các ô dùng defaultValue nên phải dựng lại,
+              không thì đoán lại xong vẫn hiện số của lần đoán trước. */}
+          <ul key={items.map((it) => `${it.name}:${it.kcal}`).join("|")} className="space-y-3">
             {items.map((it, i) => (
               <ItemFields key={i} item={it} index={i} />
             ))}

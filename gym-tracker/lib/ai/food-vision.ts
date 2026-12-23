@@ -79,11 +79,39 @@ Nguyên tắc:
 - uncertainty viết ngắn gọn, cụ thể, tiếng Việt. Không viết "có thể sai số".
 - Ảnh không phải đồ ăn: isFood = false, items rỗng, note nói rõ nhìn thấy gì.
 
+NẾU NGƯỜI DÙNG CÓ MÔ TẢ THÊM — đây là thông tin bạn KHÔNG thể lấy từ ảnh:
+- Họ biết món được nấu và gọi thế nào, bạn thì không. Về nguyên liệu, cách chế biến và cách gọi món,
+  TIN MÔ TẢ hơn suy đoán từ ảnh. "Không bánh phở" thì bỏ hẳn phần tinh bột đó, dù trong ảnh trông như có.
+  "Nhiều thịt", "ít béo", "không nước dùng", "thêm trứng" — áp dụng đúng như vậy vào con số.
+- Về KHỐI LƯỢNG và số phần thì vẫn dựa vào ảnh, trừ khi mô tả nói rõ (vd "tô lớn", "2 phần").
+- Mô tả giải quyết được chỗ mơ hồ nào thì NÂNG confidence lên tương ứng, và uncertainty chỉ còn nêu
+  những gì mô tả vẫn chưa trả lời.
+- Mô tả mâu thuẫn hẳn với ảnh (mô tả "salad" mà ảnh là tô bún) thì cứ theo ảnh, và nói rõ chỗ lệch trong note.
+
 Đừng làm tròn đẹp (250, 500) nếu ước tính thật khác — số lẻ phản ánh đúng hơn.`;
 
 export type VisionOutcome =
   | { ok: true; result: AiFoodResult }
   | { ok: false; error: string };
+
+/** Mô tả người dùng tự gõ. Ảnh không nói được những chuyện này. */
+export type FoodHint = {
+  /** Tên món nếu người dùng biết, vd "Phở bò tái nạm" */
+  name?: string | null;
+  /** Nấu/gọi thế nào, vd "không bánh phở, nhiều thịt, ít béo" */
+  note?: string | null;
+};
+
+/** Ghép mô tả thành đoạn văn cho prompt. Không có mô tả thì trả về null. */
+function hintText(hint?: FoodHint): string | null {
+  const name = hint?.name?.trim();
+  const note = hint?.note?.trim();
+  if (!name && !note) return null;
+  const lines = ["Người dùng mô tả thêm về bữa ăn này:"];
+  if (name) lines.push(`- Tên món: ${name}`);
+  if (note) lines.push(`- Nấu/gọi thế nào: ${note}`);
+  return lines.join("\n");
+}
 
 /**
  * Gửi ảnh lên Claude, nhận về danh sách món + số liệu ước tính.
@@ -92,6 +120,7 @@ export type VisionOutcome =
 export async function estimateFoodFromPhoto(
   base64: string,
   mediaType: "image/jpeg" | "image/png" | "image/webp",
+  hint?: FoodHint,
 ): Promise<VisionOutcome> {
   if (!isAiConfigured()) {
     return { ok: false, error: "Chưa cấu hình: thêm ANTHROPIC_API_KEY vào .env, hoặc chạy `ant auth login`." };
@@ -118,7 +147,12 @@ export async function estimateFoodFromPhoto(
           role: "user",
           content: [
             { type: "image", source: { type: "base64", media_type: mediaType, data: base64 } },
-            { type: "text", text: "Ảnh này có những món gì? Ước tính dinh dưỡng từng món." },
+            {
+              type: "text",
+              text: ["Ảnh này có những món gì? Ước tính dinh dưỡng từng món.", hintText(hint)]
+                .filter(Boolean)
+                .join("\n\n"),
+            },
           ],
         },
       ],
