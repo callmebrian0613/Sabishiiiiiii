@@ -4,6 +4,7 @@ import type { Sex } from "@prisma/client";
 import { useActionState, useId, useState } from "react";
 import { saveBodyEntry, saveProfile, type BodyFormState } from "@/app/actions/body";
 import { ACTIVITY_LEVELS } from "@/lib/energy";
+import { formatSleep, QUALITY_LABEL, sleepMinutes, sleepVerdict } from "@/lib/sleep";
 
 export type DayEntry = {
   weightKg: number | null;
@@ -14,12 +15,18 @@ export type DayEntry = {
   calfCm: number | null;
   caloriesIn: number | null;
   caloriesOut: number | null;
+  bedTime: string | null;
+  wakeTime: string | null;
+  sleepMinutes: number | null;
+  quality: number | null;
 };
 
 /** Ước tính năng lượng theo ngày (server tính sẵn) — để gợi ý thay vì bắt người dùng tự biết. */
 export type DayEnergyHint = { burn: number; target: number };
 
-const MEASURES: { name: keyof DayEntry; label: string }[] = [
+type MeasureKey = "chestCm" | "waistCm" | "armCm" | "thighCm" | "calfCm";
+
+const MEASURES: { name: MeasureKey; label: string }[] = [
   { name: "chestCm", label: "Ngực" },
   { name: "waistCm", label: "Eo" },
   { name: "armCm", label: "Tay" },
@@ -128,6 +135,8 @@ export function BodyLogForm({
             />
           </div>
         </div>
+
+        <SleepFields key={date} entry={e} />
 
         <div>
           <button
@@ -249,6 +258,95 @@ export function ProfileForm({
         {pending ? "Đang lưu…" : "Lưu hồ sơ"}
       </button>
     </form>
+  );
+}
+
+/** Giấc ngủ của ĐÊM TRƯỚC ngày đang chọn — quy ước gắn vào ngày thức dậy. */
+function SleepFields({ entry }: { entry: DayEntry | undefined }) {
+  const [bed, setBed] = useState(entry?.bedTime ?? "");
+  const [wake, setWake] = useState(entry?.wakeTime ?? "");
+  const [open, setOpen] = useState(Boolean(entry?.bedTime || entry?.wakeTime));
+  const mins = sleepMinutes(bed, wake);
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex min-h-11 w-full items-center justify-between text-sm font-medium text-gray-900"
+      >
+        <span>
+          Giấc ngủ{" "}
+          <span className="font-normal text-gray-500">
+            {mins != null ? `— ${formatSleep(mins)}` : "— đêm trước"}
+          </span>
+        </span>
+        <svg
+          viewBox="0 0 24 24"
+          className={`size-5 text-gray-400 transition-transform ${open ? "rotate-180" : ""}`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          aria-hidden
+        >
+          <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+
+      {/* Ẩn bằng CSS để giá trị đang có vẫn được gửi khi lưu */}
+      <div className={open ? "space-y-3 pt-1" : "hidden"}>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="sleep-bed" className="mb-1.5 block text-[13px] font-medium text-gray-700">
+              Đi ngủ lúc
+            </label>
+            <input
+              id="sleep-bed"
+              name="bedTime"
+              type="time"
+              value={bed}
+              onChange={(ev) => setBed(ev.target.value)}
+              className="min-h-11 w-full rounded-md border border-gray-200 bg-white px-3 text-base text-gray-900 focus:border-primary-400 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="sleep-wake" className="mb-1.5 block text-[13px] font-medium text-gray-700">
+              Dậy lúc
+            </label>
+            <input
+              id="sleep-wake"
+              name="wakeTime"
+              type="time"
+              value={wake}
+              onChange={(ev) => setWake(ev.target.value)}
+              className="min-h-11 w-full rounded-md border border-gray-200 bg-white px-3 text-base text-gray-900 focus:border-primary-400 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        {mins != null && (
+          <p className="rounded-md bg-gray-50 px-3 py-2 text-center text-sm text-gray-700">
+            Ngủ <span className="font-semibold text-gray-900">{formatSleep(mins)}</span> · {sleepVerdict(mins).text}
+          </p>
+        )}
+
+        <fieldset>
+          <legend className="mb-1.5 text-[13px] font-medium text-gray-700">Chất lượng</legend>
+          <div className="grid grid-cols-5 gap-1.5">
+            {[1, 2, 3, 4, 5].map((v) => (
+              <label key={v} className="cursor-pointer">
+                <input type="radio" name="quality" value={v} defaultChecked={entry?.quality === v} className="peer sr-only" />
+                <span className="flex min-h-14 flex-col items-center justify-center rounded-md border border-gray-200 bg-white px-0.5 text-center peer-checked:border-primary peer-checked:bg-primary-0 peer-focus-visible:ring-2 peer-focus-visible:ring-primary-400">
+                  <span className="text-sm font-semibold text-gray-900">{v}</span>
+                  <span className="text-[10px] leading-tight text-gray-500">{QUALITY_LABEL[v]}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </div>
+    </div>
   );
 }
 

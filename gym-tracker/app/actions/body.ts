@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { ACTIVITY_LEVELS } from "@/lib/energy";
 import { prisma } from "@/lib/prisma";
+import { sleepMinutes } from "@/lib/sleep";
 import { getCurrentUserId } from "@/lib/user";
 
 export type BodyFormState = { ok?: boolean; error?: string; message?: string } | null;
@@ -51,10 +52,20 @@ export async function saveBodyEntry(_prev: BodyFormState, fd: FormData): Promise
       caloriesIn: num(fd, "caloriesIn", 0, 15000, "Calo nạp", true),
       caloriesOut: num(fd, "caloriesOut", 0, 5000, "Calo buổi tập", true), // calo BUỔI TẬP từ đồng hồ
     };
+    // Giấc ngủ (AC-20) — `date` là ngày THỨC DẬY
+    const bedTime = String(fd.get("bedTime") ?? "").trim() || null;
+    const wakeTime = String(fd.get("wakeTime") ?? "").trim() || null;
+    const minutes = sleepMinutes(bedTime, wakeTime);
+    if ((bedTime || wakeTime) && minutes == null) {
+      throw new FieldError("Giờ đi ngủ và giờ dậy phải điền cả hai, dạng HH:MM");
+    }
+    const sleep = { bedTime, wakeTime, minutes: minutes ?? 0, quality: num(fd, "quality", 1, 5, "Chất lượng giấc ngủ", true) };
+
     const userId = await getCurrentUserId();
     const key = { userId_date: { userId, date } };
     const hasBody = Object.values(body).some((v) => v != null);
     const hasCal = Object.values(cal).some((v) => v != null);
+    const hasSleep = minutes != null;
 
     await prisma.$transaction([
       hasBody
@@ -63,11 +74,15 @@ export async function saveBodyEntry(_prev: BodyFormState, fd: FormData): Promise
       hasCal
         ? prisma.dailyCalorie.upsert({ where: key, create: { userId, date, ...cal }, update: cal })
         : prisma.dailyCalorie.deleteMany({ where: { userId, date } }),
+      hasSleep
+        ? prisma.sleepLog.upsert({ where: key, create: { userId, date, ...sleep }, update: sleep })
+        : prisma.sleepLog.deleteMany({ where: { userId, date } }),
     ]);
 
     revalidatePath("/me");
     const label = `${date.getUTCDate()}/${date.getUTCMonth() + 1}`;
-    return { ok: true, message: hasBody || hasCal ? `Đã lưu ngày ${label}` : `Đã xóa dữ liệu ngày ${label}` };
+    const any = hasBody || hasCal || hasSleep;
+    return { ok: true, message: any ? `Đã lưu ngày ${label}` : `Đã xóa dữ liệu ngày ${label}` };
   } catch (e) {
     if (e instanceof FieldError) return { error: e.message };
     throw e;

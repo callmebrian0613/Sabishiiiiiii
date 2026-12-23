@@ -7,6 +7,7 @@ import type { DayEnergyHint, DayEntry } from "@/components/me/body-forms";
 import { LogSheet } from "@/components/me/log-sheet";
 import { dayEnergy, GOAL_ADJUST, missingForBmr, type DayEnergy } from "@/lib/energy";
 import { GOAL_LABEL, WEEKDAY_SHORT } from "@/lib/labels";
+import { formatSleep, QUALITY_LABEL, sleepVerdict } from "@/lib/sleep";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/user";
 
@@ -49,10 +50,11 @@ async function Me({ searchParams }: { searchParams: SearchParams }) {
 
   const userId = await getCurrentUserId();
 
-  const [user, metrics, calories, sessions] = await Promise.all([
+  const [user, metrics, calories, sleeps, sessions] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: userId } }),
     prisma.bodyMetric.findMany({ where: { userId }, orderBy: { date: "asc" } }),
     prisma.dailyCalorie.findMany({ where: { userId }, orderBy: { date: "asc" } }),
+    prisma.sleepLog.findMany({ where: { userId }, orderBy: { date: "asc" } }),
     prisma.workoutSession.findMany({
       where: { userId, date: { gte: since30 }, endedAt: { not: null } },
       select: {
@@ -66,11 +68,25 @@ async function Me({ searchParams }: { searchParams: SearchParams }) {
 
   // Dữ liệu theo ngày (cho sheet nhập + nhật ký)
   const entries: Record<string, DayEntry> = {};
-  const blank: DayEntry = { weightKg: null, chestCm: null, waistCm: null, armCm: null, thighCm: null, calfCm: null, caloriesIn: null, caloriesOut: null };
+  const blank: DayEntry = {
+    weightKg: null, chestCm: null, waistCm: null, armCm: null, thighCm: null, calfCm: null,
+    caloriesIn: null, caloriesOut: null,
+    bedTime: null, wakeTime: null, sleepMinutes: null, quality: null,
+  };
   for (const m of metrics) {
     entries[iso(m.date)] = { ...blank, ...entries[iso(m.date)], weightKg: m.weightKg, chestCm: m.chestCm, waistCm: m.waistCm, armCm: m.armCm, thighCm: m.thighCm, calfCm: m.calfCm };
   }
   for (const c of calories) entries[iso(c.date)] = { ...blank, ...entries[iso(c.date)], caloriesIn: c.caloriesIn, caloriesOut: c.caloriesOut };
+  for (const s of sleeps) {
+    entries[iso(s.date)] = {
+      ...blank,
+      ...entries[iso(s.date)],
+      bedTime: s.bedTime,
+      wakeTime: s.wakeTime,
+      sleepMinutes: s.minutes,
+      quality: s.quality,
+    };
+  }
 
   // ?log=YYYY-MM-DD mở bottom sheet; &do=measures mở sẵn phần số đo
   const sp = await searchParams;
@@ -110,6 +126,11 @@ async function Me({ searchParams }: { searchParams: SearchParams }) {
     .filter((c) => c.caloriesIn != null && todayUtc.getTime() - c.date.getTime() < 7 * DAY)
     .reverse()
     .map((c) => ({ date: c.date, eaten: c.caloriesIn!, burn: energy[iso(c.date)]?.burn ?? null }));
+
+  // Giấc ngủ: đêm gần nhất + 7 ngày gần đây
+  const lastSleep = sleeps.at(-1) ?? null;
+  const sleep7 = sleeps.filter((s) => todayUtc.getTime() - s.date.getTime() < 7 * DAY);
+  const avgSleep = sleep7.length ? Math.round(sleep7.reduce((t, s) => t + s.minutes, 0) / sleep7.length) : 0;
 
   // Số đo: giá trị gần nhất + thay đổi so với lần đầu
   const measures = MEASURES.map(([key, label]) => {
@@ -275,6 +296,50 @@ async function Me({ searchParams }: { searchParams: SearchParams }) {
         )}
       </section>
 
+      {/* Giấc ngủ (AC-20) */}
+      <section className="space-y-2 rounded-lg border border-gray-100 bg-white p-4">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-sm font-semibold text-gray-900">Giấc ngủ</h2>
+          {sleep7.length > 0 && (
+            <span className="text-[12px] text-gray-500">TB 7 ngày {formatSleep(avgSleep)}</span>
+          )}
+        </div>
+        {lastSleep ? (
+          <>
+            <p className="text-2xl font-semibold text-gray-900">
+              {formatSleep(lastSleep.minutes)}{" "}
+              <span className="text-sm font-medium text-gray-500">
+                · {sleepVerdict(lastSleep.minutes).text}
+              </span>
+            </p>
+            <p className="text-[13px] text-gray-600">
+              Đêm {dm(lastSleep.date)}
+              {lastSleep.bedTime && lastSleep.wakeTime && ` · ${lastSleep.bedTime}–${lastSleep.wakeTime}`}
+              {lastSleep.quality && ` · ${QUALITY_LABEL[lastSleep.quality]}`}
+            </p>
+            {sleep7.length > 1 && (
+              <ul className="flex items-end gap-1 pt-1" aria-hidden>
+                {sleep7.map((s) => (
+                  <li
+                    key={iso(s.date)}
+                    title={`${dm(s.date)}: ${formatSleep(s.minutes)}`}
+                    className="flex-1 rounded-t bg-primary-200"
+                    style={{ height: `${Math.max(6, Math.min(48, (s.minutes / 540) * 48))}px` }}
+                  />
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="text-[13px] text-gray-600">
+            Chưa ghi giấc ngủ. Ghi giờ đi ngủ và giờ dậy để thấy mình ngủ đủ hay không.
+          </p>
+        )}
+        <Link href={`/me?log=${today}`} scroll={false} className="inline-flex min-h-10 items-center text-[13px] font-medium text-primary">
+          + Ghi giấc ngủ đêm qua
+        </Link>
+      </section>
+
       {/* Số đo vòng — lưới ô nhỏ */}
       <section className="space-y-2 rounded-lg border border-gray-100 bg-white p-4">
         <div className="flex items-baseline justify-between gap-2">
@@ -366,7 +431,11 @@ function LogRow({ day, e, prevKg, upIsGood }: { day: string; e: DayEntry; prevKg
   const delta = e.weightKg != null && prevKg != null ? e.weightKg - prevKg : null;
   const flat = delta != null && Math.abs(delta) < 0.05;
   const good = delta == null || flat || upIsGood == null ? null : delta > 0 === upIsGood;
-  const extras = [MEASURES.some(([k]) => e[k] != null) && "📏 số đo", e.caloriesIn != null && `🍽 ${kcal(e.caloriesIn)} kcal`].filter(Boolean);
+  const extras = [
+    e.sleepMinutes ? `😴 ${formatSleep(e.sleepMinutes)}` : null,
+    MEASURES.some(([k]) => e[k] != null) && "📏 số đo",
+    e.caloriesIn != null && `🍽 ${kcal(e.caloriesIn)} kcal`,
+  ].filter(Boolean);
 
   return (
     <li>

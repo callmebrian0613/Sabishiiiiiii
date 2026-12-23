@@ -136,6 +136,7 @@ model User {
   bodyMetrics   BodyMetric[]
   dailyCalories DailyCalorie[]
   targets       Target[]
+  sleepLogs     SleepLog[]
 }
 
 // =====================================================
@@ -391,4 +392,25 @@ model Target {
   library ExerciseLibrary? @relation(fields: [libraryId], references: [id], onDelete: Cascade)
 
   @@index([userId, achievedAt])
+}
+
+model SleepLog {
+  id     String   @id @default(cuid())
+  userId String
+  /// Ngày THỨC DẬY — một đêm vắt qua 2 ngày, quy ước gắn vào ngày dậy
+  date   DateTime @db.Date
+
+  /// Giờ địa phương dạng "HH:MM". Lưu chuỗi để khỏi dính chuyện múi giờ.
+  bedTime  String?
+  wakeTime String?
+  /// Tổng số phút ngủ — tính sẵn để cộng trung bình mà không phải phân tích chuỗi giờ
+  minutes  Int
+  /// 1 = rất tệ … 5 = rất ngon
+  quality  Int?
+  note     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId, date])
 }

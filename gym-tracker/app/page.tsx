@@ -9,6 +9,8 @@ import { formatTarget } from "@/lib/format";
 import { MUSCLE_LABEL, WEEKDAY_FULL, displayName } from "@/lib/labels";
 import { StartSessionButton } from "@/components/session/start-session-button";
 import { todayDateOnly, todayDayOfWeek } from "@/lib/plan";
+import { getRecoveryNote } from "@/lib/recovery";
+import { formatSleep } from "@/lib/sleep";
 import { getTargets } from "@/lib/targets-data";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/user";
@@ -70,6 +72,8 @@ async function Today() {
 
   // Buổi tập hôm nay của ngày này (nếu có): đang dở → "Tiếp tục", xong → "Đã hoàn thành"
   const weekTarget = (await getTargets(userId, now)).find((t) => t.kind === "SESSIONS_PER_WEEK");
+  const recovery = isRest ? null : await getRecoveryNote(userId, day.muscleGroups, now);
+  const showRecovery = recovery && (recovery.overlap.length > 0 || recovery.shortSleep);
 
   const todaySession =
     day && !isRest
@@ -112,6 +116,25 @@ async function Today() {
             </span>
           </span>
         </Link>
+      )}
+
+      {/* Nhắc hồi phục (AC-20) — chỉ nêu dữ kiện, không ra lệnh nghỉ */}
+      {showRecovery && recovery && (
+        <aside className="space-y-1 rounded-lg border border-gray-100 bg-pending-bg/40 px-4 py-3">
+          <p className="text-[13px] font-semibold text-gray-900">Đáng lưu ý hôm nay</p>
+          {recovery.overlap.length > 0 && (
+            <p className="text-[13px] leading-relaxed text-gray-700">
+              {recovery.overlap
+                .map((o) => `${MUSCLE_LABEL[o.group]} mới tập ${o.daysAgo === 1 ? "hôm qua" : `${o.daysAgo} ngày trước`}`)
+                .join(" · ")}
+            </p>
+          )}
+          {recovery.shortSleep && recovery.sleepMinutes != null && (
+            <p className="text-[13px] leading-relaxed text-gray-700">
+              Đêm qua ngủ {formatSleep(recovery.sleepMinutes)} — cân nhắc giảm tạ hoặc giảm set.
+            </p>
+          )}
+        </aside>
       )}
 
       {isRest ? (
