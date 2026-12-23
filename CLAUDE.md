@@ -15,6 +15,7 @@ npx tsc --noEmit       # typecheck
 npx eslint app components lib prisma
 npm run db:migrate     # prisma migrate dev
 npm run db:seed        # exercise library (free-exercise-db) + 5 plan templates
+npm run seed:foods     # 81 món Việt (số liệu ƯỚC TÍNH); không ghi đè món đã có
 npm run db:studio
 npm run seed:demo -- --from 2026-12-01 --to 2026-12-15 [--with-body --start-weight 67]
 npm run seed:demo -- --clear                                   # xóa buổi tập demo (notes = "demo-data")
@@ -61,7 +62,16 @@ npm run seed:demo -- --clear-body --from YYYY-MM-DD --to YYYY-MM-DD   # xóa M�
 ## Kiểm tra trước khi báo xong
 
 - `tsc` + `eslint` sạch.
-- Không có test framework: kiểm tra bằng HTTP tới dev server (GET trang, gọi Server Action qua header `Next-Action`,
-  id lấy từ `.next/dev/server/server-reference-manifest.json`; FormData theo `encodeReply`: field tiền tố `_1_`, `0 = [null,"$K1"]`).
+- Không có test framework: kiểm tra bằng HTTP tới dev server (GET trang, gọi Server Action qua header `Next-Action`).
+  - Id action: `.next/dev/server/server-reference-manifest.json` → `node[<id>].exportedName`.
+  - **Body: đừng tự dựng FormData.** Dùng chính hàm của React:
+    `encodeReply([null, fd])` từ `next/dist/compiled/react-server-dom-webpack/client.node`.
+    (Tự ghép `_1_<field>` + `0=[null,"$K1"]` trông đúng nhưng **thất bại** — thứ tự field quan trọng,
+    action nhận được FormData rỗng và báo lỗi validate khó hiểu.)
+  - Script test nằm ngoài project không resolve được `@prisma/client`/`next` → import bằng
+    đường dẫn `file:///…/gym-tracker/node_modules/…`.
 - **Không làm hỏng dữ liệu thật của người dùng**: chỉ đọc, hoặc tạo dữ liệu test riêng rồi xóa đúng những gì đã tạo và xác nhận trạng thái trước = sau.
+  - **Tuyệt đối không sửa dữ liệu dùng chung** (`Food` có `userId = null`, thư viện bài tập) kể cả khi định trả lại ngay sau đó:
+    test crash giữa chừng là giá trị hỏng nằm lại vĩnh viễn. Cần test "sửa rồi đọc lại" thì tạo bản ghi riêng của tài khoản test.
+  - So sánh trước/sau phải so **giá trị**, không chỉ đếm số dòng — đếm dòng không phát hiện được giá trị bị sửa.
 - Chưa có cách chụp màn hình → nói rõ phần nào chỉ kiểm tra qua HTML và cần người dùng xem trên điện thoại.

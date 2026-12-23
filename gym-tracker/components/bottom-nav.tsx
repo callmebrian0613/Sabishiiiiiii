@@ -18,6 +18,17 @@ const TABS = [
     icon: <path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11" />,
   },
   {
+    href: "/nutrition",
+    label: "Ăn uống",
+    match: (p: string) => p.startsWith("/nutrition"),
+    icon: (
+      <>
+        <path d="M6 3v8a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V3M8 3v6M18 3c-1.5 1.5-2 3.5-2 5.5 0 1.5.5 2.5 2 2.5" />
+        <path d="M8 13v8M18 11v10" />
+      </>
+    ),
+  },
+  {
     href: "/history",
     label: "Lịch sử",
     match: (p: string) => p.startsWith("/history") || p.startsWith("/progress"),
@@ -66,7 +77,7 @@ function NavList({ pathname }: { pathname: string | null }) {
       aria-label="Điều hướng chính"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-100 bg-white pb-[env(safe-area-inset-bottom)]"
     >
-      <ul className="mx-auto grid max-w-[480px] grid-cols-4">
+      <ul className="mx-auto grid max-w-[480px] grid-cols-5">
         {TABS.map((t) => {
           const active = pathname != null && t.match(pathname);
           return (

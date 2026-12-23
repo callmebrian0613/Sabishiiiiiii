@@ -2,36 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { ACTIVITY_LEVELS } from "@/lib/energy";
+import { FieldError, num, parseDate } from "@/lib/form";
 import { prisma } from "@/lib/prisma";
 import { sleepMinutes } from "@/lib/sleep";
 import { getCurrentUserId } from "@/lib/user";
 
 export type BodyFormState = { ok?: boolean; error?: string; message?: string } | null;
-
-class FieldError extends Error {}
-
-function num(fd: FormData, key: string, min: number, max: number, label: string, int = false) {
-  const raw = String(fd.get(key) ?? "").trim().replace(",", ".");
-  if (!raw) return null;
-  const n = Number(raw);
-  if (!Number.isFinite(n) || n < min || n > max || (int && !Number.isInteger(n))) {
-    throw new FieldError(int ? `${label} phải là số nguyên từ ${min} đến ${max}` : `${label} phải từ ${min} đến ${max}`);
-  }
-  return int ? n : Math.round(n * 10) / 10; // 1 chữ số thập phân
-}
-
-/** "YYYY-MM-DD" → Date UTC (cột @db.Date). Không cho ngày tương lai, tối đa 3 năm trước. */
-function parseDate(raw: FormDataEntryValue | null) {
-  const m = String(raw ?? "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!m) throw new FieldError("Ngày không hợp lệ");
-  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
-  if (d.getUTCDate() !== +m[3]) throw new FieldError("Ngày không hợp lệ");
-  const now = new Date();
-  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  if (d.getTime() > today) throw new FieldError("Không ghi được cho ngày trong tương lai");
-  if (today - d.getTime() > 3 * 366 * 86400000) throw new FieldError("Ngày quá xa (tối đa 3 năm trước)");
-  return d;
-}
 
 /**
  * Ghi chỉ số 1 ngày: cân nặng, số đo vòng, calo nạp / đốt.

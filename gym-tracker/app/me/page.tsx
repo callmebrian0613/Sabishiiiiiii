@@ -7,6 +7,7 @@ import type { DayEnergyHint, DayEntry } from "@/components/me/body-forms";
 import { LogSheet } from "@/components/me/log-sheet";
 import { dayEnergy, GOAL_ADJUST, missingForBmr, type DayEnergy } from "@/lib/energy";
 import { GOAL_LABEL, WEEKDAY_SHORT } from "@/lib/labels";
+import { getKcalByDate } from "@/lib/nutrition";
 import { formatSleep, QUALITY_LABEL, sleepVerdict } from "@/lib/sleep";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/user";
@@ -50,7 +51,7 @@ async function Me({ searchParams }: { searchParams: SearchParams }) {
 
   const userId = await getCurrentUserId();
 
-  const [user, metrics, calories, sleeps, sessions] = await Promise.all([
+  const [user, metrics, calories, sleeps, sessions, foodKcal] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: userId } }),
     prisma.bodyMetric.findMany({ where: { userId }, orderBy: { date: "asc" } }),
     prisma.dailyCalorie.findMany({ where: { userId }, orderBy: { date: "asc" } }),
@@ -64,6 +65,7 @@ async function Me({ searchParams }: { searchParams: SearchParams }) {
         sets: { where: { exercise: { kind: "CARDIO" } }, select: { durationSec: true, distanceM: true, caloriesBurned: true } },
       },
     }),
+    getKcalByDate(userId, since30, todayUtc),
   ]);
 
   // Dữ liệu theo ngày (cho sheet nhập + nhật ký)
@@ -121,11 +123,18 @@ async function Me({ searchParams }: { searchParams: SearchParams }) {
   const missing = missingForBmr(user, latest?.kg ?? null);
   const eTodayHint = energy[today];
   const eToday = detail[today];
-  const eaten = entries[today]?.caloriesIn ?? null;
-  const eat7 = calories
-    .filter((c) => c.caloriesIn != null && todayUtc.getTime() - c.date.getTime() < 7 * DAY)
-    .reverse()
-    .map((c) => ({ date: c.date, eaten: c.caloriesIn!, burn: energy[iso(c.date)]?.burn ?? null }));
+  // Calo nạp của một ngày: tổng từ nhật ký món ăn (AC-15) được ưu tiên;
+  // chưa ghi món nào thì mới dùng con số gõ tay ở DailyCalorie.caloriesIn.
+  const eatenOn = (d: Date) => foodKcal.get(d.getTime()) ?? entries[iso(d)]?.caloriesIn ?? null;
+  const eaten = eatenOn(todayUtc);
+  const eat7 = [...new Set([...calories.map((c) => c.date.getTime()), ...foodKcal.keys()])]
+    .filter((t) => todayUtc.getTime() - t < 7 * DAY)
+    .sort((a, b) => b - a)
+    .flatMap((t) => {
+      const d = new Date(t);
+      const v = eatenOn(d);
+      return v == null ? [] : [{ date: d, eaten: v, burn: energy[iso(d)]?.burn ?? null }];
+    });
 
   // Giấc ngủ: đêm gần nhất + 7 ngày gần đây
   const lastSleep = sleeps.at(-1) ?? null;
@@ -236,8 +245,8 @@ async function Me({ searchParams }: { searchParams: SearchParams }) {
                   "Chưa ghi đã ăn"
                 )}
               </span>
-              <Link href={`/me?log=${today}`} scroll={false} className="inline-flex min-h-9 items-center font-medium text-primary">
-                {eaten != null ? "Sửa" : "+ Ghi"}
+              <Link href="/nutrition" className="inline-flex min-h-9 items-center font-medium text-primary">
+                {eaten != null ? "Xem bữa ăn" : "+ Ghi món"}
               </Link>
             </div>
             <p className="text-[12px] text-gray-500">
@@ -375,7 +384,7 @@ async function Me({ searchParams }: { searchParams: SearchParams }) {
           <h2 className="text-[13px] font-semibold uppercase tracking-wide text-gray-500">Nhật ký</h2>
           <ul className="divide-y divide-gray-100 overflow-hidden rounded-lg border border-gray-100 bg-white">
             {logDays.slice(0, 7).map((d) => (
-              <LogRow key={d} day={d} e={entries[d]} prevKg={prevWeight(weights, d)} upIsGood={upIsGood} />
+              <LogRow key={d} day={d} e={entries[d]} prevKg={prevWeight(weights, d)} upIsGood={upIsGood} foodKcal={foodKcal.get(Date.parse(`${d}T00:00:00Z`)) ?? null} />
             ))}
           </ul>
           {logDays.length > 7 && (
@@ -386,7 +395,7 @@ async function Me({ searchParams }: { searchParams: SearchParams }) {
               </summary>
               <ul className="mt-2 divide-y divide-gray-100 overflow-hidden rounded-lg border border-gray-100 bg-white">
                 {logDays.slice(7).map((d) => (
-                  <LogRow key={d} day={d} e={entries[d]} prevKg={prevWeight(weights, d)} upIsGood={upIsGood} />
+                  <LogRow key={d} day={d} e={entries[d]} prevKg={prevWeight(weights, d)} upIsGood={upIsGood} foodKcal={foodKcal.get(Date.parse(`${d}T00:00:00Z`)) ?? null} />
                 ))}
               </ul>
             </details>
@@ -426,7 +435,7 @@ function DeltaChip({ label, delta, upIsGood }: { label: string; delta: number | 
   );
 }
 
-function LogRow({ day, e, prevKg, upIsGood }: { day: string; e: DayEntry; prevKg: number | null; upIsGood: boolean | null }) {
+function LogRow({ day, e, prevKg, upIsGood, foodKcal }: { day: string; e: DayEntry; prevKg: number | null; upIsGood: boolean | null; foodKcal: number | null }) {
   const date = new Date(`${day}T00:00:00Z`);
   const delta = e.weightKg != null && prevKg != null ? e.weightKg - prevKg : null;
   const flat = delta != null && Math.abs(delta) < 0.05;
@@ -434,7 +443,7 @@ function LogRow({ day, e, prevKg, upIsGood }: { day: string; e: DayEntry; prevKg
   const extras = [
     e.sleepMinutes ? `😴 ${formatSleep(e.sleepMinutes)}` : null,
     MEASURES.some(([k]) => e[k] != null) && "📏 số đo",
-    e.caloriesIn != null && `🍽 ${kcal(e.caloriesIn)} kcal`,
+    (foodKcal ?? e.caloriesIn) != null && `🍽 ${kcal((foodKcal ?? e.caloriesIn)!)} kcal`,
   ].filter(Boolean);
 
   return (

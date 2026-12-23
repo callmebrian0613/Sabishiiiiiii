@@ -137,6 +137,8 @@ model User {
   dailyCalories DailyCalorie[]
   targets       Target[]
   sleepLogs     SleepLog[]
+  foods         Food[]
+  foodLogs      FoodLog[]
 }
 
 // =====================================================
@@ -361,7 +363,10 @@ model DailyCalorie {
   id          String   @id @default(cuid())
   userId      String
   date        DateTime @db.Date
+  /// Ghi tay tổng calo cả ngày. Có nhật ký món ăn thì tổng từ món ăn được ưu tiên.
   caloriesIn  Int?
+  /// Lượng nước uống trong ngày (ml)
+  waterMl     Int?
   caloriesOut Int? // calo BUỔI TẬP từ đồng hồ (tuỳ chọn) — calo cả ngày do app ước tính (lib/energy.ts)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -412,5 +417,81 @@ model SleepLog {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, date])
+  @@index([userId, date])
+}
+
+enum FoodSource {
+  SEED /// món seed sẵn — số liệu ƯỚC TÍNH, người dùng sửa được
+  USER /// người dùng tự thêm
+  AI /// AI ước tính từ ảnh hoặc tên món (AC-16)
+  OFF /// quét mã vạch từ Open Food Facts
+}
+
+enum MealSlot {
+  BREAKFAST
+  LUNCH
+  DINNER
+  SNACK
+}
+
+// =====================================================
+// DINH DƯỠNG (AC-15)
+// =====================================================
+
+/// Thư viện món ăn. Số liệu luôn tính cho MỘT khẩu phần mặc định (servingLabel).
+model Food {
+  id     String  @id @default(cuid())
+  /// null = món dùng chung cho mọi người (seed); có giá trị = món riêng của một người
+  userId String?
+
+  name   String
+  nameEn String?
+  source FoodSource @default(USER)
+
+  /// Mô tả khẩu phần mặc định, vd "1 tô", "100 g", "1 lon"
+  servingLabel String
+  /// Gram tương ứng của khẩu phần mặc định (nếu biết) — để sau này quy đổi
+  servingGram  Float?
+
+  kcal     Float
+  proteinG Float?
+  carbG    Float?
+  fatG     Float?
+
+  /// Mã vạch (món từ Open Food Facts)
+  barcode   String?
+  createdAt DateTime @default(now())
+
+  user User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  logs FoodLog[]
+
+  @@index([userId, name])
+  @@index([barcode])
+}
+
+/// Một lần ăn. Số liệu được CHỤP LẠI lúc ghi: sửa Food sau này không làm sai lịch sử đã ghi.
+/// kcal/protein/carb/fat là của MỘT khẩu phần — tổng thực tế = số đó × quantity.
+model FoodLog {
+  id     String   @id @default(cuid())
+  userId String
+  date   DateTime @db.Date
+  slot   MealSlot
+
+  /// null nếu người dùng gõ nhanh một món không lưu vào thư viện
+  foodId   String?
+  name     String
+  /// Số khẩu phần, vd 1.5 tô
+  quantity Float   @default(1)
+
+  kcal     Float
+  proteinG Float?
+  carbG    Float?
+  fatG     Float?
+
+  createdAt DateTime @default(now())
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  food Food? @relation(fields: [foodId], references: [id], onDelete: SetNull)
+
   @@index([userId, date])
 }
