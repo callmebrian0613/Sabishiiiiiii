@@ -51,8 +51,13 @@ export function BottomNav() {
   );
 }
 
+/** Trang đăng nhập không có bottom nav. */
+const HIDDEN_PREFIXES = ["/login", "/auth"];
+
 function ActiveNav() {
-  return <NavList pathname={usePathname()} />;
+  const pathname = usePathname();
+  if (HIDDEN_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return null;
+  return <NavList pathname={pathname} />;
 }
 
 function NavList({ pathname }: { pathname: string | null }) {
