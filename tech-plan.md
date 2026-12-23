@@ -28,14 +28,14 @@ Webapp theo dõi tập gym, mobile-first cho iPhone 13 / 15.
 | 10 | **Body Measurement** — cân nặng, số đo, **ảnh tiến độ** | 🟡 Thiếu ảnh | **R1** |
 | 11 | **Goal Setting** — mục tiêu cân nặng / mức tạ / số buổi + theo dõi | 🟡 Chỉ có loại mục tiêu | **R1** |
 | 12 | **Reminders & Notifications** — nhắc lịch tập, nhắc buổi bỏ lỡ | 🟡 Chỉ có báo hết giờ nghỉ | **R1** |
-| 13 | **Nutrition / Calorie Log** — ghi món ăn, calo, nước | 🟡 Chỉ có tổng calo/ngày | **R1** |
+| 13 | **Nutrition / Calorie Log** — ghi món ăn, calo, nước | ✅ Xong (AC-15) — chưa có quét mã vạch | **R1** |
 | 14 | ~~Wearable & Health App Sync~~ | ❌ | **Bỏ khỏi R1** — xem *Ràng buộc kỹ thuật* |
 | 15 | Social Sharing | ❌ | R2 |
 | 16 | ~~Data Export (CSV / PDF)~~ | ❌ | **Bỏ khỏi R1** |
-| 17 | **Capture calo through foods** — chụp ảnh món ăn, AI ước tính calo | ❌ Chưa | **R1** |
+| 17 | **Capture calo through foods** — chụp ảnh món ăn, AI ước tính calo | ✅ Xong (AC-16) — cần credit API | **R1** |
 | 18 | **AI Coach** — tư vấn lộ trình / thực phẩm (UC01), đề xuất buổi tập tiếp theo (UC02) | ❌ Chưa | **R1** |
 | 19 | **AI Gym DNA** — tìm pattern hiệu quả của riêng user (8 vs 12 reps, nghỉ 2 vs 3 phút) | ❌ Chưa | **R1** |
-| 20 | **Recovery** — theo dõi giấc ngủ + thời gian hồi phục | ❌ Chưa | **R1** |
+| 20 | **Recovery** — theo dõi giấc ngủ + thời gian hồi phục | ✅ Xong (AC-20) | **R1** |
 | 21 | Tạo nhóm luyện tập | ❌ | R2 |
 | 22 | Nhóm của tôi | ❌ | R2 |
 | 23 | Quản lý nhóm (chỉ admin) | ❌ | R2 |
@@ -269,11 +269,11 @@ Setup môi trường, lệnh chạy, và các lỗi riêng của Windows: xem **
 |---|---|---|---|---|
 | 14 | Đăng nhập (Supabase, email + mật khẩu) | AC-10 | 2 buổi | ✅ Xong |
 | 15 | Ghi chú set + buổi tập | AC-14 | 0.5 buổi | ✅ Xong |
-| 16 | **Mục tiêu** | AC-13 | 1 buổi | ⏳ Đang làm |
-| 17 | Nhật ký dinh dưỡng | AC-15 | 2 buổi | |
-| 18 | Chụp ảnh món ăn → AI calo | AC-16 | 1.5 buổi | cần 17 |
-| 19 | Giấc ngủ & hồi phục | AC-20 | 1 buổi | |
-| 20 | **Deploy Vercel + Supabase** | — | 0.5 buổi | |
+| 16 | **Mục tiêu** | AC-13 | 1 buổi | ✅ Xong |
+| 17 | Nhật ký dinh dưỡng | AC-15 | 2 buổi | ✅ Xong |
+| 18 | Chụp ảnh món ăn → AI calo | AC-16 | 1.5 buổi | ✅ Xong — cần nạp credit API mới chạy |
+| 19 | Giấc ngủ & hồi phục | AC-20 | 1 buổi | ✅ Xong |
+| 20 | **Deploy Vercel + Supabase** | — | 0.5 buổi | ⬅ **việc tiếp theo** |
 | 21 | AI Coach (UC01 + UC02) | AC-17 | 2 buổi | nên có vài tuần dữ liệu thật trước |
 | 22 | AI Gym DNA | AC-18 | 2 buổi | nên có vài tuần dữ liệu thật trước |
 | 23 | Ảnh tiến độ | AC-19 | 1 buổi | cần object storage |
