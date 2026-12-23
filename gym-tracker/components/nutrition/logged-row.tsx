@@ -33,6 +33,14 @@ export function LoggedRow({ item }: { item: LoggedFood }) {
       >
         <span className="min-w-0">
           <span className="block truncate text-[15px] text-gray-900">
+            {item.source === "AI" && (
+              <span
+                title="AI ước tính từ ảnh — số liệu chỉ là phỏng đoán"
+                className="mr-1.5 rounded px-1 py-0.5 align-middle text-[10px] font-semibold text-warning ring-1 ring-warning/30"
+              >
+                AI
+              </span>
+            )}
             {item.name}
             {item.quantity !== 1 && <span className="text-gray-600"> × {n1(item.quantity)}</span>}
           </span>

@@ -5,9 +5,11 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { FoodPickRow } from "@/components/nutrition/food-pick-row";
 import { LoggedRow } from "@/components/nutrition/logged-row";
+import { PhotoEstimate } from "@/components/nutrition/photo-estimate";
 import { QuickAddForm } from "@/components/nutrition/quick-add-form";
 import { Sheet } from "@/components/nutrition/sheet";
 import { WaterCard } from "@/components/nutrition/water-card";
+import { isAiConfigured } from "@/lib/ai/food-vision";
 import { dayEnergy, GOAL_ADJUST } from "@/lib/energy";
 import {
   bySlot,
@@ -112,6 +114,7 @@ async function Nutrition({ searchParams }: { searchParams: SearchParams }) {
   const addParam = one(sp.add);
   const addSlot = addParam && isSlot(addParam) ? addParam : null;
   const q = one(sp.q) ?? "";
+  const aiOn = isAiConfigured();
   const results = addSlot ? await searchFoods(userId, q) : [];
 
   return (
@@ -223,6 +226,13 @@ async function Nutrition({ searchParams }: { searchParams: SearchParams }) {
       {/* Sheet chọn món */}
       {addSlot && (
         <Sheet title={`Thêm vào ${MEAL_LABEL[addSlot].toLowerCase()}`} backTo={backTo}>
+          {/* Chụp ảnh để AI ước tính (AC-16). Chưa cấu hình API key thì ẩn hẳn. */}
+          {aiOn && (
+            <div className="mb-3 border-b border-gray-100 pb-3">
+              <PhotoEstimate date={dateStr} slot={addSlot} backTo={backTo} />
+            </div>
+          )}
+
           <form method="get" action="/nutrition" className="mb-3 flex gap-2">
             <input type="hidden" name="d" value={dateStr} />
             <input type="hidden" name="add" value={addSlot} />

@@ -479,9 +479,12 @@ model FoodLog {
 
   /// null nếu người dùng gõ nhanh một món không lưu vào thư viện
   foodId   String?
+  /// Số liệu này từ đâu ra: chọn trong thư viện, tự gõ, hay AI đoán từ ảnh.
+  /// Giữ ở đây chứ không chỉ ở Food, để món AI khỏi phải tạo bản ghi Food làm rác thư viện.
+  source   FoodSource @default(USER)
   name     String
   /// Số khẩu phần, vd 1.5 tô
-  quantity Float   @default(1)
+  quantity Float      @default(1)
 
   kcal     Float
   proteinG Float?

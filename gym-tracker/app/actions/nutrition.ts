@@ -52,6 +52,7 @@ export async function logFood(_prev: NutritionState, fd: FormData): Promise<Nutr
         date,
         slot,
         foodId: food.id,
+        source: food.source,
         name: food.name,
         quantity,
         kcal: food.kcal,

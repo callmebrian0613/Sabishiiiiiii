@@ -29,6 +29,8 @@ npm run seed:demo -- --clear-body --from YYYY-MM-DD --to YYYY-MM-DD   # xóa M�
 - **Smart App Control chặn native SWC** của Next.js → dùng `@next/swc-wasm-nodejs` + `--webpack`.
   Tailwind v4 chạy qua `postcss.config.mjs` (webpack). Không tắt Smart App Control.
 - **Prisma ghim v6** (`prisma@6`, `@prisma/client@6`). `npm latest` của Prisma đang là 8.x RC — không nâng cấp.
+- **Body của Server Action bị Next chặn ở 1 MB.** Vượt là lỗi 500 thô (không qua được validate của mình).
+  Ảnh gửi lên phải thu nhỏ ở client trước (xem `components/nutrition/photo-estimate.tsx`).
 - npm chặn install scripts mặc định → package mới có postinstall cần `npm install-scripts approve <pkg>`.
 - `prisma generate` lỗi **EPERM** khi dev server đang chạy (Windows khóa query engine DLL) → dừng dev server trước.
 - Seed trên Windows: lệnh `prisma.seed` chạy không qua shell → `&&` không hoạt động; dùng npm script (`npm run seed`).
@@ -49,6 +51,10 @@ npm run seed:demo -- --clear-body --from YYYY-MM-DD --to YYYY-MM-DD   # xóa M�
 - Cột `@db.Date`: dựng ngày bằng `Date.UTC(y, m, d)` từ ngày local (`todayDateOnly`, `mondayOfThisWeek` trong `lib/plan.ts`) —
   `new Date()` lúc 0h giờ VN sẽ bị lưu thành ngày hôm trước.
 - `dayOfWeek`: 1 = Thứ 2 … 7 = Chủ nhật (JS `getDay()` 0 = CN).
+- `FoodLog` **chụp lại** số liệu lúc ghi (`kcal`/macro là của MỘT khẩu phần; tổng = × `quantity`).
+  Sửa `Food` không bao giờ viết lại lịch sử. `FoodLog.source` ghi nguồn gốc (SEED/USER/AI) —
+  món AI đoán **không** tạo `Food` để khỏi rác thư viện.
+- `Food.userId = null` là món **dùng chung mọi tài khoản**. Người dùng sửa món dùng chung → tạo bản sao riêng, không sửa bản gốc.
 - `DailyCalorie.caloriesOut` = calo **buổi tập** từ đồng hồ (tuỳ chọn). Calo đốt cả ngày do app ước tính (`lib/energy.ts`).
 - Thống kê/tiến độ: `lib/session-stats.ts`, `lib/progress.ts` (1RM Epley, set ≤ 12 reps). Trang Lịch sử **không** hiển thị tổng khối lượng tạ.
 

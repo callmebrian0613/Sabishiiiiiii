@@ -1,4 +1,4 @@
-import type { MealSlot } from "@prisma/client";
+import type { FoodSource, MealSlot } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 // Nhật ký dinh dưỡng (AC-15).
@@ -38,6 +38,7 @@ export function slotForHour(hour: number): MealSlot {
 export type LoggedFood = {
   id: string;
   slot: MealSlot;
+  source: FoodSource;
   name: string;
   quantity: number;
   kcal: number;
@@ -82,7 +83,7 @@ export async function getDayFoods(userId: string, date: Date): Promise<LoggedFoo
   return prisma.foodLog.findMany({
     where: { userId, date },
     orderBy: { createdAt: "asc" },
-    select: { id: true, slot: true, name: true, quantity: true, kcal: true, proteinG: true, carbG: true, fatG: true },
+    select: { id: true, slot: true, source: true, name: true, quantity: true, kcal: true, proteinG: true, carbG: true, fatG: true },
   });
 }
 

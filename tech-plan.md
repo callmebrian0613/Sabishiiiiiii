@@ -173,7 +173,12 @@ Bài `force = STATIC` (plank, side bridge…) tuy là STRENGTH nhưng logger dù
 - Hiện lại ở trang xem lại buổi tập
 - ⚠️ `WorkoutSession.notes` đang bị seed demo dùng làm nhãn `"demo-data"` → cần đổi sang cột riêng trước
 
-### AC-15: Nhật ký dinh dưỡng (feature 13)
+### AC-15: Nhật ký dinh dưỡng (feature 13) — ✅ đã làm
+> Thực tế seed **81 món** chứ không phải 150–200: 39 nguyên liệu (theo 100 g, khá sát) và
+> 42 món nấu sẵn (theo khẩu phần, chỉ là mức trung bình). Số liệu là **ước tính từ kiến thức của
+> Claude**, không phải chép từ Bảng thành phần thực phẩm VN — bảng đó không có bản dữ liệu máy đọc được
+> công khai. Người dùng sửa được mọi món. Quét mã vạch Open Food Facts **chưa làm**.
+
 - Ghi theo bữa (sáng / trưa / tối / phụ): tên món, khẩu phần, calo, đạm/tinh bột/béo
 - Ghi lượng nước uống
 - Tổng ngày tự cộng vào thẻ "Hôm nay nên ăn" sẵn có (`lib/energy.ts`)
@@ -185,11 +190,18 @@ Bài `force = STATIC` (plank, side bridge…) tuy là STRENGTH nhưng logger dù
 
 > Không dùng USDA FoodData Central làm nguồn chính: dữ liệu tốt cho nguyên liệu phương Tây nhưng gần như không có món Việt nấu sẵn.
 
-### AC-16: Chụp ảnh món ăn → AI ước tính calo (feature 17)
-- Chụp / chọn ảnh → Claude API (vision) → trả tên món + calo + macro ước tính
-- Người dùng **sửa được trước khi lưu** (AI chỉ gợi ý, không tự ghi)
-- Ảnh lưu ở object storage; nêu rõ là ước tính
-- Phụ thuộc AC-15
+### AC-16: Chụp ảnh món ăn → AI ước tính calo (feature 17) — ✅ đã làm
+- Chụp / chọn ảnh → Claude API (vision, structured output) → danh sách món + calo + macro
+- Người dùng **sửa được trước khi lưu** (AI chỉ gợi ý, không tự ghi) — đã làm đúng vậy
+- Mỗi món kèm **mức tin cậy** và một câu AI nói rõ nó *không* đoán được gì
+- `FoodLog.source = AI` để sau này phân biệt số máy đoán với số người nhập
+- Cấu hình: `ANTHROPIC_API_KEY` (bắt buộc), `ANTHROPIC_MODEL` (tuỳ chọn, mặc định `claude-opus-5-5`).
+  Không có key → tính năng tự ẩn, phần còn lại chạy bình thường.
+- **Khác kế hoạch ban đầu — không lưu ảnh vào object storage.** Ảnh chỉ tồn tại trong trình duyệt
+  lúc nhận diện rồi bỏ. Lý do: lưu ảnh đồ ăn tốn chỗ, tốn tiền, và không dùng lại vào việc gì;
+  cần xem lại ảnh thì thư viện ảnh trên điện thoại đã có sẵn. Làm sau cũng được nếu thấy cần.
+- Ảnh được thu nhỏ ở client (1024px, JPEG) trước khi gửi: Next chặn body Server Action ở 1 MB,
+  và API tính tiền theo số điểm ảnh.
 
 ### AC-17: AI Coach (feature 18)
 - **UC01** — tư vấn lộ trình, bài tập, thực phẩm, TPCN dựa trên hồ sơ + lịch sử thật

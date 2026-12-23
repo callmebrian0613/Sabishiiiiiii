@@ -1,0 +1,124 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { z } from "zod";
+
+// Nhận diện món ăn từ ảnh (AC-16).
+//
+// GIỚI HẠN THẬT SỰ CỦA CÁCH NÀY — nói rõ để không ai tưởng đây là cân tiểu ly:
+//   • AI không thấy được lượng dầu mỡ và đường đã cho vào món. Tô phở nhiều mỡ gàu
+//     và tô ít mỡ nhìn gần như nhau trên ảnh.
+//   • AI không đo được khối lượng nếu trong ảnh không có vật tham chiếu. Chén cơm
+//     đầy hay vơi có thể lệch nhau 30-40%.
+// Vì vậy kết quả LUÔN đi vào form cho người dùng sửa trước khi lưu, không ghi thẳng,
+// và mỗi món được đánh dấu `source: AI` để sau này nhìn lại biết số nào là máy đoán.
+
+/** Mặc định dùng model mạnh nhất. Đổi bằng ANTHROPIC_MODEL trong .env (vd claude-haiku-5-5 để rẻ hơn ~40 lần). */
+export const AI_MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
+
+/** Chưa có API key thì cả tính năng ẩn đi, phần còn lại của app vẫn chạy bình thường. */
+export function isAiConfigured() {
+  return !!process.env.ANTHROPIC_API_KEY;
+}
+
+const FoodItemSchema = z.object({
+  name: z.string().describe("Tên món bằng tiếng Việt, vd 'Cơm tấm sườn nướng'"),
+  servingLabel: z.string().describe("Mô tả khẩu phần nhìn thấy, vd '1 đĩa', '1 tô vừa', '150 g'"),
+  quantity: z.number().describe("Số khẩu phần trong ảnh, thường là 1"),
+  kcal: z.number().describe("Calo ước tính cho MỘT khẩu phần"),
+  proteinG: z.number().describe("Đạm (g) cho một khẩu phần"),
+  carbG: z.number().describe("Tinh bột (g) cho một khẩu phần"),
+  fatG: z.number().describe("Béo (g) cho một khẩu phần"),
+  confidence: z.enum(["cao", "vừa", "thấp"]).describe("Mức tự tin về con số calo"),
+  uncertainty: z.string().describe("Một câu ngắn: điều gì trong ảnh không đoán được, vd 'không rõ lượng dầu'"),
+});
+
+const ResultSchema = z.object({
+  isFood: z.boolean().describe("Ảnh có phải đồ ăn/thức uống không"),
+  items: z.array(FoodItemSchema).describe("Mỗi món một mục. Ảnh không phải đồ ăn thì để mảng rỗng."),
+  note: z.string().describe("Một câu tiếng Việt cho người dùng. Ảnh không phải đồ ăn thì nói rõ nhìn thấy gì."),
+});
+
+export type AiFoodItem = z.infer<typeof FoodItemSchema>;
+export type AiFoodResult = z.infer<typeof ResultSchema>;
+
+const SYSTEM = `Bạn ước tính dinh dưỡng món ăn từ ảnh, cho một app theo dõi tập gym của người Việt.
+
+Nguyên tắc:
+- Dùng tên món tiếng Việt. Nhận ra món Việt (phở, bún bò, cơm tấm, bánh mì, hủ tiếu, chè...).
+- Mỗi món ăn riêng biệt trong ảnh là một mục. Cơm + thịt kho + canh = ba mục, không gộp thành "cơm phần".
+- Số liệu tính cho MỘT khẩu phần như nhìn thấy trong ảnh. quantity là số khẩu phần đó.
+- Ước tính khẩu phần theo vật tham chiếu trong ảnh (đũa, thìa, chén, tay, bàn). Không có gì tham chiếu
+  thì giả định kích cỡ phổ biến ở hàng quán Việt Nam và hạ confidence xuống.
+- confidence "thấp" khi: không rõ khối lượng, món chiên xào không đoán được lượng dầu, hoặc có nước sốt/nước dùng
+  che mất phần bên dưới. Đừng ngại chọn "thấp" — người dùng sẽ sửa lại.
+- uncertainty viết ngắn gọn, cụ thể, tiếng Việt. Không viết "có thể sai số".
+- Ảnh không phải đồ ăn: isFood = false, items rỗng, note nói rõ nhìn thấy gì.
+
+Đừng làm tròn đẹp (250, 500) nếu ước tính thật khác — số lẻ phản ánh đúng hơn.`;
+
+export type VisionOutcome =
+  | { ok: true; result: AiFoodResult }
+  | { ok: false; error: string };
+
+/**
+ * Gửi ảnh lên Claude, nhận về danh sách món + số liệu ước tính.
+ * Không ghi gì vào database — việc đó do người dùng quyết định sau khi xem và sửa.
+ */
+export async function estimateFoodFromPhoto(
+  base64: string,
+  mediaType: "image/jpeg" | "image/png" | "image/webp",
+): Promise<VisionOutcome> {
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) return { ok: false, error: "Chưa cấu hình ANTHROPIC_API_KEY trong .env" };
+
+  const client = new Anthropic({ apiKey });
+
+  try {
+    const res = await client.beta.messages.parse({
+      model: AI_MODEL,
+      max_tokens: 4000,
+      system: SYSTEM,
+      // Nếu bộ lọc an toàn từ chối, API tự chạy lại trên model dự phòng trong cùng một lần gọi.
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: {
+        format: zodOutputFormat(ResultSchema),
+        effort: "medium",
+      },
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "image", source: { type: "base64", media_type: mediaType, data: base64 } },
+            { type: "text", text: "Ảnh này có những món gì? Ước tính dinh dưỡng từng món." },
+          ],
+        },
+      ],
+    });
+
+    if (res.stop_reason === "refusal") {
+      return { ok: false, error: "AI từ chối xử lý ảnh này. Chú nhập tay giúp cháu." };
+    }
+    const parsed = res.parsed_output;
+    if (!parsed) return { ok: false, error: "AI trả về dữ liệu không đọc được. Thử chụp lại ảnh rõ hơn." };
+
+    return { ok: true, result: parsed };
+  } catch (e) {
+    return { ok: false, error: toVietnameseError(e) };
+  }
+}
+
+/** Lỗi của SDK → câu tiếng Việt người dùng hiểu được. Không lộ chi tiết kỹ thuật ra UI. */
+function toVietnameseError(e: unknown): string {
+  if (e instanceof Anthropic.AuthenticationError) return "API key không hợp lệ. Kiểm tra ANTHROPIC_API_KEY trong .env.";
+  if (e instanceof Anthropic.RateLimitError) return "Gọi quá nhanh, đợi một chút rồi thử lại.";
+  if (e instanceof Anthropic.BadRequestError) return "Ảnh không hợp lệ hoặc quá lớn. Thử chụp lại.";
+  if (e instanceof Anthropic.APIConnectionError) return "Không kết nối được tới Anthropic. Kiểm tra mạng.";
+  if (e instanceof Anthropic.APIError) {
+    // Hết tiền trong tài khoản là lỗi hay gặp nhất, đáng được nói rõ
+    if (e.status === 400 && /credit|balance/i.test(e.message)) return "Tài khoản Anthropic hết credit. Nạp thêm ở console.anthropic.com.";
+    return `Lỗi từ Anthropic (${e.status}). Thử lại sau.`;
+  }
+  console.error("[food-vision]", e);
+  return "Không nhận diện được ảnh. Chú nhập tay giúp cháu.";
+}
