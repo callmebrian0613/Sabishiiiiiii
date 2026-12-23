@@ -31,6 +31,10 @@ npm run seed:demo -- --clear-body --from YYYY-MM-DD --to YYYY-MM-DD   # xóa M�
 - **Prisma ghim v6** (`prisma@6`, `@prisma/client@6`). `npm latest` của Prisma đang là 8.x RC — không nâng cấp.
 - **Body của Server Action bị Next chặn ở 1 MB.** Vượt là lỗi 500 thô (không qua được validate của mình).
   Ảnh gửi lên phải thu nhỏ ở client trước (xem `components/nutrition/photo-estimate.tsx`).
+- **Anthropic CLI đã cài**: `%LOCALAPPDATA%\Programs\ant\ant.exe` (v2.24.0), đã thêm vào PATH của User.
+  Xác thực cho AC-16 nhận **cả hai**: `ANTHROPIC_API_KEY` trong `.env`, hoặc profile từ `ant auth login`
+  (`%APPDATA%\Anthropic\credentials\*.json`). Khi deploy thì bắt buộc phải có API key.
+  Bẫy: `ANTHROPIC_API_KEY=""` rỗng vẫn thắng profile → xác thực hỏng. Phải xóa hẳn biến đó.
 - npm chặn install scripts mặc định → package mới có postinstall cần `npm install-scripts approve <pkg>`.
 - `prisma generate` lỗi **EPERM** khi dev server đang chạy (Windows khóa query engine DLL) → dừng dev server trước.
 - Seed trên Windows: lệnh `prisma.seed` chạy không qua shell → `&&` không hoạt động; dùng npm script (`npm run seed`).

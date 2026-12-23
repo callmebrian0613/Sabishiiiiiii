@@ -1,3 +1,5 @@
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
@@ -15,9 +17,32 @@ import { z } from "zod";
 /** Mặc định dùng model mạnh nhất. Đổi bằng ANTHROPIC_MODEL trong .env (vd claude-haiku-5-5 để rẻ hơn ~40 lần). */
 export const AI_MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
 
-/** Chưa có API key thì cả tính năng ẩn đi, phần còn lại của app vẫn chạy bình thường. */
+/**
+ * Có cách nào xác thực được với Anthropic chưa? Chưa có thì ẩn nút chụp ảnh,
+ * phần còn lại của app vẫn chạy bình thường.
+ *
+ * SDK tự tìm thông tin đăng nhập theo thứ tự: ANTHROPIC_API_KEY → ANTHROPIC_AUTH_TOKEN
+ * → profile do `ant auth login` lưu trên đĩa. Hàm này phải kiểm cả ba, nếu không
+ * người đã `ant auth login` vẫn bị ẩn mất nút dù gọi API được.
+ */
 export function isAiConfigured() {
-  return !!process.env.ANTHROPIC_API_KEY;
+  if (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) return true;
+  return hasCliProfile();
+}
+
+/** Profile của `ant auth login`: %APPDATA%\Anthropic trên Windows, ~/.config/anthropic nơi khác. */
+function hasCliProfile() {
+  try {
+    const dir =
+      process.env.ANTHROPIC_CONFIG_DIR ||
+      (process.platform === "win32"
+        ? process.env.APPDATA && join(process.env.APPDATA, "Anthropic")
+        : process.env.HOME && join(process.env.HOME, ".config", "anthropic"));
+    if (!dir) return false;
+    return readdirSync(join(dir, "credentials")).some((f) => f.endsWith(".json"));
+  } catch {
+    return false; // chưa đăng nhập bao giờ → thư mục không tồn tại
+  }
 }
 
 const FoodItemSchema = z.object({
@@ -68,10 +93,13 @@ export async function estimateFoodFromPhoto(
   base64: string,
   mediaType: "image/jpeg" | "image/png" | "image/webp",
 ): Promise<VisionOutcome> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return { ok: false, error: "Chưa cấu hình ANTHROPIC_API_KEY trong .env" };
+  if (!isAiConfigured()) {
+    return { ok: false, error: "Chưa cấu hình: thêm ANTHROPIC_API_KEY vào .env, hoặc chạy `ant auth login`." };
+  }
 
-  const client = new Anthropic({ apiKey });
+  // Khởi tạo KHÔNG truyền apiKey: để SDK tự dò theo thứ tự ưu tiên của nó
+  // (biến môi trường trước, rồi tới profile của `ant auth login`).
+  const client = new Anthropic();
 
   try {
     const res = await client.beta.messages.parse({
