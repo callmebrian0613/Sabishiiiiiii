@@ -83,7 +83,8 @@ Webapp theo dõi tập gym, mobile-first cho iPhone 13 / 15.
 | `seed.ts` custom | Cardio (treadmill, bike, elliptical, rowing, stair, run, cycle, swim, jump rope) + pike push-up | 10 | YouTube thumb |
 | `seed-templates.ts` | Plan templates để suggest cho user mới | 5 | — |
 | `seed-demo-history.ts` | Dữ liệu demo (buổi tập, cân nặng, calo) — `notes = "demo-data"` | — | — |
-| **Cần chọn cho feature 13** | CSDL thực phẩm (Open Food Facts / USDA FoodData Central / tự nhập món Việt) | ? | — |
+| `seed-foods.ts` **(sẽ làm — AC-15)** | Món Việt phổ biến, tự nhập từ Bảng thành phần thực phẩm VN (Viện Dinh dưỡng) | ~150–200 | — |
+| [Open Food Facts](https://world.openfoodfacts.org/data) API **(AC-15)** | Đồ đóng gói, quét mã vạch — **chỉ 1.774 sản phẩm gắn Việt Nam** | 1.774 | có |
 
 ## ExerciseKind — quyết định UI logger
 
@@ -141,7 +142,8 @@ Bài `force = STATIC` (plank, side bridge…) tuy là STRENGTH nhưng logger dù
 - Thay `CURRENT_USER_ID` (58 chỗ / 16 file, `lib/user.ts`) bằng `getCurrentUserId()` lấy từ session
 - **Chuyển dữ liệu `default-user` hiện có sang tài khoản thật của chú** — không được mất lịch sử
 - User mới → vào thẳng onboarding
-- *Chưa chốt:* Supabase Auth / Auth.js / Better Auth, và hình thức (Google / email). Nghiên cứu trước khi làm.
+- **Đã chốt: Supabase Auth, đăng nhập bằng Google** (DB cũng đặt ở Supabase → dùng chung một nhà cung cấp)
+- `User.id` của app map sang `auth.users.id` của Supabase; giữ `User` hiện tại làm bảng hồ sơ
 
 ### AC-11: PWA — cài ra màn hình chính
 - `manifest.json` + icon + service worker
@@ -168,7 +170,12 @@ Bài `force = STATIC` (plank, side bridge…) tuy là STRENGTH nhưng logger dù
 - Ghi lượng nước uống
 - Tổng ngày tự cộng vào thẻ "Hôm nay nên ăn" sẵn có (`lib/energy.ts`)
 - Lưu "món hay ăn" để chọn lại nhanh
-- *Cần chọn:* nguồn CSDL thực phẩm (Open Food Facts / USDA / tự nhập món Việt)
+**Nguồn dữ liệu món ăn — 3 lớp** (đã khảo sát: *không có* dataset món Việt kèm dinh dưỡng sẵn trên GitHub):
+1. **Bảng món Việt tự seed (~150–200 món)** — phở, bún bò, cơm tấm, bánh mì… Nguồn số liệu: *Bảng thành phần thực phẩm Việt Nam* (Viện Dinh dưỡng). Đây là lớp chính, phủ phần lớn bữa ăn hằng ngày.
+2. **AI ước tính (AC-16)** cho món không có trong bảng: gõ tên hoặc chụp ảnh → Claude trả calo + macro → user sửa → **lưu thành món riêng của user**. Dùng lâu thì danh sách món của mỗi người tự đầy.
+3. **Open Food Facts** chỉ dùng để **quét mã vạch đồ đóng gói** (sữa, whey, bánh). API miễn phí, nhưng VN chỉ có 1.774 sản phẩm nên không dùng làm nguồn chính.
+
+> Không dùng USDA FoodData Central làm nguồn chính: dữ liệu tốt cho nguyên liệu phương Tây nhưng gần như không có món Việt nấu sẵn.
 
 ### AC-16: Chụp ảnh món ăn → AI ước tính calo (feature 17)
 - Chụp / chọn ảnh → Claude API (vision) → trả tên món + calo + macro ước tính
@@ -211,7 +218,7 @@ Bài `force = STATIC` (plank, side bridge…) tuy là STRENGTH nhưng logger dù
 | Body picker | `react-body-highlighter` | giữ nguyên |
 | Timer sound | Web Audio (tự sinh, không cần file mp3) | giữ nguyên |
 | Biểu đồ | SVG tự vẽ (`components/charts/`) | giữ nguyên |
-| **Auth** | **`CURRENT_USER_ID = "default-user"`** | **AC-10 — chưa chốt** |
+| **Auth** | **`CURRENT_USER_ID = "default-user"`** | **Supabase Auth — đăng nhập Google** |
 | **Object storage** | — | Supabase Storage / Vercel Blob (AC-16, AC-19) |
 | **AI** | — | Claude API, mặc định `claude-sonnet-5-5` (vision + text), `claude-haiku-5-5` cho việc nhẹ |
 | **Push** | — | Web Push (VAPID) + service worker |
