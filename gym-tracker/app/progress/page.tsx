@@ -3,7 +3,11 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { VolumeBars } from "@/components/charts/volume-bars";
+import { TargetForm } from "@/components/targets/target-form";
+import { TargetList } from "@/components/targets/target-list";
 import { getProgress, PERIODS, type ExerciseProgress, type Period } from "@/lib/progress";
+import { getTargets } from "@/lib/targets-data";
+import { getCurrentUserId } from "@/lib/user";
 import { formatVolume } from "@/lib/session-stats";
 
 export const metadata: Metadata = { title: "Tiến độ · Gym Tracker" };
@@ -37,7 +41,9 @@ async function Dashboard({ searchParams }: { searchParams: SearchParams }) {
   await connection();
   const raw = (await searchParams).period;
   const period = (PERIODS.find((p) => p.key === (Array.isArray(raw) ? raw[0] : raw))?.key ?? "4w") as Period;
-  const data = await getProgress(period);
+  const [data, targets] = await Promise.all([getProgress(period), getTargets(await getCurrentUserId())]);
+  const now = new Date();
+  const todayIso = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())).toISOString().slice(0, 10);
   const label = PERIODS.find((p) => p.key === period)!.label;
   const prevLabel = `${label} trước`;
   const { kpi } = data;
@@ -75,6 +81,26 @@ async function Dashboard({ searchParams }: { searchParams: SearchParams }) {
           Từ {dm(data.start)} đến hôm nay · {kpi.sessions} buổi
         </p>
       )}
+
+      {/* Mục tiêu (AC-13) */}
+      <section className="space-y-2">
+        <h2 className="text-sm font-semibold text-gray-900">Mục tiêu</h2>
+        {targets.length > 0 && (
+          <TargetList
+            targets={targets.map((t) => ({
+              id: t.id,
+              kind: t.kind,
+              value: t.value,
+              startValue: t.startValue,
+              current: t.current,
+              deadline: t.deadline ? `${t.deadline.getUTCDate()}/${t.deadline.getUTCMonth() + 1}` : null,
+              exercise: t.exercise,
+              progress: t.progress,
+            }))}
+          />
+        )}
+        <TargetForm today={todayIso} />
+      </section>
 
       {/* Ô số liệu */}
       <dl className="grid grid-cols-3 gap-2">

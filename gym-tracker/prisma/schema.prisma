@@ -94,6 +94,14 @@ enum Sex {
   FEMALE
 }
 
+/// Loại mục tiêu ĐO ĐƯỢC của người dùng (AC-13).
+/// Khác hẳn enum `Goal` ở trên — `Goal` là *kiểu* mục tiêu tập (tăng cơ / giảm mỡ) dùng để gợi ý plan mẫu.
+enum TargetKind {
+  WEIGHT /// cân nặng đích (kg)
+  LIFT /// 1RM ước tính đích cho 1 bài (kg)
+  SESSIONS_PER_WEEK /// số buổi tập mỗi tuần
+}
+
 // =====================================================
 // USER
 // =====================================================
@@ -127,6 +135,7 @@ model User {
   sessions      WorkoutSession[]
   bodyMetrics   BodyMetric[]
   dailyCalories DailyCalorie[]
+  targets       Target[]
 }
 
 // =====================================================
@@ -158,6 +167,7 @@ model ExerciseLibrary {
   planExercises     PlanExercise[]
   templateExercises TemplateExercise[]
   sessionSets       SessionSet[]
+  targets           Target[]
 
   @@index([primaryMuscle, level])
   @@index([kind])
@@ -357,4 +367,28 @@ model DailyCalorie {
 
   @@unique([userId, date])
   @@index([userId, date])
+}
+
+// =====================================================
+// MỤC TIÊU ĐO ĐƯỢC (AC-13)
+// =====================================================
+model Target {
+  id         String     @id @default(cuid())
+  userId     String
+  kind       TargetKind
+  /// Giá trị cần đạt: kg (WEIGHT, LIFT) hoặc số buổi/tuần (SESSIONS_PER_WEEK)
+  value      Float
+  /// Giá trị lúc đặt mục tiêu — để tính phần trăm tiến độ. Không có thì tính từ 0.
+  startValue Float?
+  /// Chỉ dùng cho LIFT
+  libraryId  String?
+  deadline   DateTime?  @db.Date
+  /// Đánh dấu lúc đạt; còn null nghĩa là đang theo đuổi
+  achievedAt DateTime?
+  createdAt  DateTime   @default(now())
+
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  library ExerciseLibrary? @relation(fields: [libraryId], references: [id], onDelete: Cascade)
+
+  @@index([userId, achievedAt])
 }

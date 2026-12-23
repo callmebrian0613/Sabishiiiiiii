@@ -253,23 +253,25 @@ Setup môi trường, lệnh chạy, và các lỗi riêng của Windows: xem **
 
 **Release 1 — còn lại**
 
-| # | Việc | AC | Ước tính |
-|---|---|---|---|
-| 14 | **Đăng nhập + chuyển dữ liệu** | AC-10 | 2 buổi |
-| 15 | PWA + polish iPhone | AC-11 | 1 buổi |
-| 16 | **Deploy Vercel + Supabase** | — | 0.5 buổi |
-| 17 | Ghi chú set + buổi tập | AC-14 | 0.5 buổi |
-| 18 | Mục tiêu | AC-13 | 1 buổi |
-| 19 | Nhắc nhở + push | AC-12 | 1.5 buổi |
-| 20 | Nhật ký dinh dưỡng | AC-15 | 2 buổi |
-| 21 | Chụp ảnh món ăn → AI calo | AC-16 | 1.5 buổi |
-| 22 | AI Coach (UC01 + UC02) | AC-17 | 2 buổi |
-| 23 | AI Gym DNA | AC-18 | 2 buổi |
-| 24 | Ảnh tiến độ | AC-19 | 1 buổi |
-| 25 | Giấc ngủ & hồi phục | AC-20 | 1 buổi |
-| 26 | (Tuỳ chọn) Dịch hướng dẫn bài tập sang tiếng Việt | — | 1 buổi |
+| # | Việc | AC | Ước tính | Trạng thái |
+|---|---|---|---|---|
+| 14 | Đăng nhập (Supabase, email + mật khẩu) | AC-10 | 2 buổi | ✅ Xong |
+| 15 | Ghi chú set + buổi tập | AC-14 | 0.5 buổi | ✅ Xong |
+| 16 | **Mục tiêu** | AC-13 | 1 buổi | ⏳ Đang làm |
+| 17 | Nhật ký dinh dưỡng | AC-15 | 2 buổi | |
+| 18 | Chụp ảnh món ăn → AI calo | AC-16 | 1.5 buổi | cần 17 |
+| 19 | Giấc ngủ & hồi phục | AC-20 | 1 buổi | |
+| 20 | **Deploy Vercel + Supabase** | — | 0.5 buổi | |
+| 21 | AI Coach (UC01 + UC02) | AC-17 | 2 buổi | nên có vài tuần dữ liệu thật trước |
+| 22 | AI Gym DNA | AC-18 | 2 buổi | nên có vài tuần dữ liệu thật trước |
+| 23 | Ảnh tiến độ | AC-19 | 1 buổi | cần object storage |
+| 24 | (Tuỳ chọn) Dịch hướng dẫn bài tập sang tiếng Việt | — | 1 buổi | |
+| **cuối** | PWA + polish iPhone | AC-11 | 1 buổi | **chặn bởi deploy** |
+| **cuối** | Nhắc nhở + push | AC-12 | 1.5 buổi | **chặn bởi AC-11** |
 
-> Thứ tự quan trọng: **14 → 15 → 16** trước (có login mới deploy được, có PWA mới push được), sau đó các mục còn lại theo nhu cầu. 21 phụ thuộc 20; 22–23 nên làm sau khi đã có vài tuần dữ liệu thật.
+> **Vì sao AC-11 và AC-12 xuống cuối:** service worker và thông báo đẩy **bắt buộc HTTPS**, nên không làm được khi app còn chạy ở `http://<IP nội bộ>:3000`. Viết code cũng không chạy và không test được.
+> Phần giá trị nhất của PWA thì **đã có sẵn**: `appleWebApp.capable` + `viewportFit: cover` trong `app/layout.tsx` khiến "Thêm vào MH chính" chạy toàn màn hình ngay từ bây giờ.
+> Trên iOS còn 2 điểm trừ: không có nút cài đặt (phải tự vào Chia sẻ → Thêm vào MH chính), và service worker lưu đệm dễ sinh lỗi "sửa code rồi app vẫn hiện bản cũ".
 
 **Release 2** — nhóm luyện tập (21–26) + social sharing (15) + cân nhắc lại 14 & 16.
 

@@ -9,6 +9,7 @@ import { formatTarget } from "@/lib/format";
 import { MUSCLE_LABEL, WEEKDAY_FULL, displayName } from "@/lib/labels";
 import { StartSessionButton } from "@/components/session/start-session-button";
 import { todayDateOnly, todayDayOfWeek } from "@/lib/plan";
+import { getTargets } from "@/lib/targets-data";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/user";
 
@@ -68,6 +69,8 @@ async function Today() {
   const isRest = !day || day.restDay;
 
   // Buổi tập hôm nay của ngày này (nếu có): đang dở → "Tiếp tục", xong → "Đã hoàn thành"
+  const weekTarget = (await getTargets(userId, now)).find((t) => t.kind === "SESSIONS_PER_WEEK");
+
   const todaySession =
     day && !isRest
       ? await prisma.workoutSession.findFirst({
@@ -83,6 +86,33 @@ async function Today() {
         <p className="text-[13px] text-gray-600">{plan.name}</p>
         <h1 className="text-lg font-semibold text-gray-900">Hôm nay — {dateLabel}</h1>
       </header>
+
+      {/* Mục tiêu số buổi/tuần (AC-13) — loại duy nhất có ý nghĩa ở màn "hôm nay tập gì" */}
+      {weekTarget && (
+        <Link href="/progress" className="flex items-center gap-3 rounded-lg border border-gray-100 bg-white px-4 py-2.5">
+          <span className="min-w-0 flex-1">
+            <span className="flex items-baseline justify-between gap-2">
+              <span className="text-[13px] text-gray-600">Tuần này</span>
+              <span className="text-[13px] font-semibold text-gray-900">
+                {weekTarget.current ?? 0}/{weekTarget.value} buổi
+              </span>
+            </span>
+            <span
+              className="mt-1 block h-1.5 overflow-hidden rounded-full bg-gray-100"
+              role="meter"
+              aria-label="Số buổi tập tuần này"
+              aria-valuemin={0}
+              aria-valuemax={weekTarget.value}
+              aria-valuenow={weekTarget.current ?? 0}
+            >
+              <span
+                className={`block h-full rounded-full ${weekTarget.progress.achieved ? "bg-success" : "bg-primary"}`}
+                style={{ width: `${Math.max(2, weekTarget.progress.ratio * 100)}%` }}
+              />
+            </span>
+          </span>
+        </Link>
+      )}
 
       {isRest ? (
         <section className="space-y-1 rounded-lg border border-gray-100 bg-white p-6 text-center">
