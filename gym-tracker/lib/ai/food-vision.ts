@@ -136,17 +136,45 @@ export async function estimateFoodFromPhoto(
   }
 }
 
-/** Lỗi của SDK → câu tiếng Việt người dùng hiểu được. Không lộ chi tiết kỹ thuật ra UI. */
+/**
+ * Lỗi của SDK → câu tiếng Việt.
+ *
+ * Luôn log nguyên văn lỗi ra console server. Trước đây hàm này gán MỌI lỗi 400 thành
+ * "ảnh không hợp lệ hoặc quá lớn", nên nguyên nhân thật (tham số sai, tài khoản chưa
+ * bật tính năng, hết credit…) bị giấu mất và không ai gỡ được.
+ *
+ * Chỉ nói "ảnh có vấn đề" khi API thật sự nói về ảnh. Còn lại thì thừa nhận là không
+ * rõ và đưa ra câu lỗi gốc — người dùng app này cũng chính là người sửa được nó.
+ */
 function toVietnameseError(e: unknown): string {
-  if (e instanceof Anthropic.AuthenticationError) return "API key không hợp lệ. Kiểm tra ANTHROPIC_API_KEY trong .env.";
-  if (e instanceof Anthropic.RateLimitError) return "Gọi quá nhanh, đợi một chút rồi thử lại.";
-  if (e instanceof Anthropic.BadRequestError) return "Ảnh không hợp lệ hoặc quá lớn. Thử chụp lại.";
-  if (e instanceof Anthropic.APIConnectionError) return "Không kết nối được tới Anthropic. Kiểm tra mạng.";
-  if (e instanceof Anthropic.APIError) {
-    // Hết tiền trong tài khoản là lỗi hay gặp nhất, đáng được nói rõ
-    if (e.status === 400 && /credit|balance/i.test(e.message)) return "Tài khoản Anthropic hết credit. Nạp thêm ở console.anthropic.com.";
-    return `Lỗi từ Anthropic (${e.status}). Thử lại sau.`;
+  console.error("[food-vision] lỗi khi gọi Anthropic:", e);
+
+  if (e instanceof Anthropic.AuthenticationError) {
+    return "Xác thực thất bại. Chạy lại `ant auth login`, hoặc kiểm tra ANTHROPIC_API_KEY trong .env.";
   }
-  console.error("[food-vision]", e);
-  return "Không nhận diện được ảnh. Chú nhập tay giúp cháu.";
+  if (e instanceof Anthropic.PermissionDeniedError) {
+    return "Tài khoản không có quyền dùng model này. Kiểm tra org/workspace bằng `ant auth status`.";
+  }
+  if (e instanceof Anthropic.RateLimitError) return "Gọi quá nhanh, đợi một chút rồi thử lại.";
+  if (e instanceof Anthropic.APIConnectionError) return "Không kết nối được tới Anthropic. Kiểm tra mạng.";
+
+  if (e instanceof Anthropic.APIError) {
+    const msg = e.message || "";
+    if (/credit|balance|insufficient/i.test(msg)) {
+      // Hay gặp nhất với tài khoản mới: `ant auth login` cấp danh tính chứ không cấp
+      // tiền, và gói Claude.ai không bao gồm quyền gọi API. Hai ví khác nhau.
+      return "Tài khoản Anthropic chưa có credit API. Nạp tối thiểu $5 ở platform.claude.com/buy_credits.";
+    }
+    if (/image|media_type|base64/i.test(msg)) {
+      return `Ảnh không hợp lệ: ${short(msg)}`;
+    }
+    // Không đoán nữa — đưa thẳng câu lỗi gốc, kèm mã lỗi
+    return `Anthropic từ chối yêu cầu (${e.status}): ${short(msg)}`;
+  }
+  return "Không gọi được AI. Xem log của dev server để biết chi tiết.";
+}
+
+/** Cắt bớt cho vừa một dòng trên điện thoại, nhưng giữ đủ để tra cứu được. */
+function short(msg: string) {
+  return msg.length > 200 ? `${msg.slice(0, 200)}…` : msg;
 }
