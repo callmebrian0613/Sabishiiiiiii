@@ -139,11 +139,18 @@ Bài `force = STATIC` (plank, side bridge…) tuy là STRENGTH nhưng logger dù
 ### AC-10: Đăng nhập & tài khoản (feature 1) — **chặn deploy**
 - Đăng ký / đăng nhập; mỗi người một tài khoản riêng (chú, gia đình, bạn bè)
 - Chặn mọi trang khi chưa đăng nhập (Next 16: `proxy.ts`)
-- Thay `CURRENT_USER_ID` (58 chỗ / 16 file, `lib/user.ts`) bằng `getCurrentUserId()` lấy từ session
-- **Chuyển dữ liệu `default-user` hiện có sang tài khoản thật của chú** — không được mất lịch sử
+- ✅ **Bước 1 xong** — `CURRENT_USER_ID` đã thay bằng `getCurrentUserId()` (24 chỗ / 15 file); `User` đã có `email` + `avatarUrl`
 - User mới → vào thẳng onboarding
-- **Đã chốt: Supabase Auth, đăng nhập bằng Google** (DB cũng đặt ở Supabase → dùng chung một nhà cung cấp)
-- `User.id` của app map sang `auth.users.id` của Supabase; giữ `User` hiện tại làm bảng hồ sơ
+- **Đã chốt: Supabase Auth, đăng nhập bằng Google.** `User.id` của app = id tài khoản Supabase; `User` hiện tại giữ làm bảng hồ sơ
+- **Lúc dev, DB vẫn ở máy (port 8080); chỉ Auth dùng Supabase cloud.** Mỗi trang chạy nhiều truy vấn, để DB trên cloud thì dev bị ì và phải có mạng. Supabase Auth bắt buộc ở cloud vì bản local cần Docker. Khi deploy mới đổi `DATABASE_URL` sang Supabase rồi chạy `migrate deploy`
+- **Không cần script chuyển dữ liệu**: DB đang trống (0 plan, 0 buổi tập) nên đăng nhập lần đầu là tạo tài khoản mới. Dọn nốt dòng `default-user` thừa sau đó
+
+**Theo tài liệu Supabase (đã tra, khác với nhiều hướng dẫn trên mạng):**
+- Gói: `@supabase/supabase-js` + `@supabase/ssr`. Client đặt ở `lib/supabase/`
+- Biến môi trường là `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, **không phải** `ANON_KEY`
+- Next 16 dùng **`proxy.ts`** ở gốc project. Đặt sai tên thì **không báo lỗi**, chỉ là người dùng bị đăng xuất liên tục
+- Dùng `supabase.auth.getClaims()`, **tuyệt đối không dùng `getSession()`** để phân quyền — cookie phiên giả mạo được
+- **Không chèn code nào giữa `createServerClient` và `getClaims()`** — sai chỗ này làm người dùng bị đăng xuất ngẫu nhiên
 
 ### AC-11: PWA — cài ra màn hình chính
 - `manifest.json` + icon + service worker
@@ -211,7 +218,7 @@ Bài `force = STATIC` (plank, side bridge…) tuy là STRENGTH nhưng logger dù
 | Frontend | **Next.js 16** App Router + TS (Cache Components) | giữ nguyên |
 | Styling | **Tailwind v4** (`@theme` trong `globals.css`) + VizHIS tokens | giữ nguyên |
 | Font | Poppins (next/font) | giữ nguyên |
-| DB | **PostgreSQL 19 native, port 8080** (không Docker — máy không có WSL) | **Supabase** |
+| DB | **PostgreSQL 19 native, port 8080** (không Docker — máy không có WSL). Giữ ở máy cả khi đã có đăng nhập | **Supabase** (đổi `DATABASE_URL` + `migrate deploy`) |
 | ORM | **Prisma 6** (ghim — bản `latest` là 8.x RC) | giữ nguyên |
 | Build | **webpack + `@next/swc-wasm-nodejs`** (Smart App Control chặn SWC native) | Vercel dùng SWC bình thường |
 | Image CDN | jsdelivr | giữ nguyên |
