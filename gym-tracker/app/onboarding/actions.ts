@@ -4,7 +4,7 @@ import { EquipmentAccess, Goal, Level } from "@prisma/client";
 import { matchTemplates, type OnboardingAnswers } from "@/lib/plan-match";
 import { prisma } from "@/lib/prisma";
 import { templateSummaryInclude, toPlanSummary, type PlanSummary } from "@/lib/templates";
-import { CURRENT_USER_ID } from "@/lib/user";
+import { getCurrentUserId } from "@/lib/user";
 
 const DAYS = [3, 4, 5, 6];
 const MINUTES = [30, 45, 60, 90];
@@ -31,8 +31,10 @@ function validate(a: OnboardingAnswers): OnboardingAnswers {
 export async function suggestPlans(input: OnboardingAnswers): Promise<PlanSummary[]> {
   const answers = validate(input);
 
+  const userId = await getCurrentUserId();
+
   const [, templates] = await Promise.all([
-    prisma.user.update({ where: { id: CURRENT_USER_ID }, data: answers }),
+    prisma.user.update({ where: { id: userId }, data: answers }),
     prisma.workoutPlanTemplate.findMany({ include: templateSummaryInclude }),
   ]);
 

@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { BackButton } from "@/components/back-button";
 import { ProfileForm } from "@/components/me/body-forms";
 import { prisma } from "@/lib/prisma";
-import { CURRENT_USER_ID } from "@/lib/user";
+import { getCurrentUserId } from "@/lib/user";
 
 export const metadata: Metadata = { title: "Hồ sơ · Gym Tracker" };
 
@@ -22,7 +22,8 @@ export default function ProfilePage() {
 
 async function Profile() {
   await connection();
-  const u = await prisma.user.findUniqueOrThrow({ where: { id: CURRENT_USER_ID } });
+  const userId = await getCurrentUserId();
+  const u = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
   return (
     <ProfileForm
       sex={u.sex}

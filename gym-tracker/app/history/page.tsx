@@ -7,7 +7,7 @@ import { formatPace } from "@/lib/format";
 import { WEEKDAY_SHORT } from "@/lib/labels";
 import { prisma } from "@/lib/prisma";
 import { formatMinutes, sessionStats, totals, type SessionStats } from "@/lib/session-stats";
-import { CURRENT_USER_ID } from "@/lib/user";
+import { getCurrentUserId } from "@/lib/user";
 
 export const metadata: Metadata = { title: "Lịch sử · Gym Tracker" };
 
@@ -80,26 +80,28 @@ async function History({ searchParams }: { searchParams: SearchParams }) {
   const next = m === 12 ? { y: y + 1, m: 1 } : { y, m: m + 1 };
   const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
 
+  const userId = await getCurrentUserId();
+
   const [monthRows, prevRows, plan, first] = await Promise.all([
     prisma.workoutSession.findMany({
-      where: { userId: CURRENT_USER_ID, date: { gte: utcDay(y, m, 1), lte: utcDay(y, m, daysInMonth) } },
+      where: { userId, date: { gte: utcDay(y, m, 1), lte: utcDay(y, m, daysInMonth) } },
       orderBy: [{ date: "desc" }, { createdAt: "desc" }],
       include: { planDay: { select: { label: true } }, sets: { select: setSelect } },
     }),
     prisma.workoutSession.findMany({
       where: {
-        userId: CURRENT_USER_ID,
+        userId,
         date: { gte: utcDay(prev.y, prev.m, 1), lt: utcDay(y, m, 1) },
         endedAt: { not: null },
       },
       include: { sets: { select: setSelect } },
     }),
     prisma.workoutPlan.findFirst({
-      where: { userId: CURRENT_USER_ID, active: true },
+      where: { userId, active: true },
       orderBy: { createdAt: "desc" },
       select: { planDays: { select: { dayOfWeek: true, restDay: true } } },
     }),
-    prisma.workoutSession.findFirst({ where: { userId: CURRENT_USER_ID }, orderBy: { date: "asc" }, select: { date: true } }),
+    prisma.workoutSession.findFirst({ where: { userId }, orderBy: { date: "asc" }, select: { date: true } }),
   ]);
 
   const monthStats = totals(monthRows.map(statsOf));

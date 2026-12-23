@@ -10,7 +10,7 @@ import { MUSCLE_LABEL, WEEKDAY_FULL, displayName } from "@/lib/labels";
 import { StartSessionButton } from "@/components/session/start-session-button";
 import { todayDateOnly, todayDayOfWeek } from "@/lib/plan";
 import { prisma } from "@/lib/prisma";
-import { CURRENT_USER_ID } from "@/lib/user";
+import { getCurrentUserId } from "@/lib/user";
 
 export default function Home() {
   return (
@@ -28,8 +28,9 @@ async function Today() {
   const dow = todayDayOfWeek(now);
   const dateLabel = `${WEEKDAY_FULL[dow - 1]}, ${now.getDate()}/${now.getMonth() + 1}`;
 
+  const userId = await getCurrentUserId();
   const plan = await prisma.workoutPlan.findFirst({
-    where: { userId: CURRENT_USER_ID, active: true },
+    where: { userId, active: true },
     orderBy: { createdAt: "desc" },
     include: {
       planDays: {
@@ -70,7 +71,7 @@ async function Today() {
   const todaySession =
     day && !isRest
       ? await prisma.workoutSession.findFirst({
-          where: { userId: CURRENT_USER_ID, planDayId: day.id, date: todayDateOnly(now) },
+          where: { userId, planDayId: day.id, date: todayDateOnly(now) },
           orderBy: { createdAt: "desc" },
           include: { _count: { select: { sets: true } } },
         })

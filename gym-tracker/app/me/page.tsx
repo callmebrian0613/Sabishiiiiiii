@@ -8,7 +8,7 @@ import { LogSheet } from "@/components/me/log-sheet";
 import { dayEnergy, GOAL_ADJUST, missingForBmr, type DayEnergy } from "@/lib/energy";
 import { GOAL_LABEL, WEEKDAY_SHORT } from "@/lib/labels";
 import { prisma } from "@/lib/prisma";
-import { CURRENT_USER_ID } from "@/lib/user";
+import { getCurrentUserId } from "@/lib/user";
 
 export const metadata: Metadata = { title: "Tôi · Gym Tracker" };
 
@@ -47,12 +47,14 @@ async function Me({ searchParams }: { searchParams: SearchParams }) {
   const today = iso(todayUtc);
   const since30 = new Date(todayUtc.getTime() - 29 * DAY);
 
+  const userId = await getCurrentUserId();
+
   const [user, metrics, calories, sessions] = await Promise.all([
-    prisma.user.findUniqueOrThrow({ where: { id: CURRENT_USER_ID } }),
-    prisma.bodyMetric.findMany({ where: { userId: CURRENT_USER_ID }, orderBy: { date: "asc" } }),
-    prisma.dailyCalorie.findMany({ where: { userId: CURRENT_USER_ID }, orderBy: { date: "asc" } }),
+    prisma.user.findUniqueOrThrow({ where: { id: userId } }),
+    prisma.bodyMetric.findMany({ where: { userId }, orderBy: { date: "asc" } }),
+    prisma.dailyCalorie.findMany({ where: { userId }, orderBy: { date: "asc" } }),
     prisma.workoutSession.findMany({
-      where: { userId: CURRENT_USER_ID, date: { gte: since30 }, endedAt: { not: null } },
+      where: { userId, date: { gte: since30 }, endedAt: { not: null } },
       select: {
         date: true,
         startedAt: true,

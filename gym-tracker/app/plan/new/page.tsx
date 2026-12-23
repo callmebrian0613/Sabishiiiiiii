@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { BackButton } from "@/components/back-button";
 import { NewPlanForm } from "@/components/plan/new-plan-form";
 import { prisma } from "@/lib/prisma";
-import { CURRENT_USER_ID } from "@/lib/user";
+import { getCurrentUserId } from "@/lib/user";
 
 export const metadata: Metadata = { title: "Tự tạo plan · Gym Tracker" };
 
@@ -25,6 +25,7 @@ export default function NewPlanPage() {
 
 async function FormWithState() {
   await connection();
-  const active = await prisma.workoutPlan.count({ where: { userId: CURRENT_USER_ID, active: true } });
+  const userId = await getCurrentUserId();
+  const active = await prisma.workoutPlan.count({ where: { userId, active: true } });
   return <NewPlanForm hasActivePlan={active > 0} />;
 }

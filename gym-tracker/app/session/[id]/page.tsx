@@ -11,7 +11,7 @@ import { formatMinutes, formatVolume, sessionStats } from "@/lib/session-stats";
 import { WEEKDAY_FULL, displayName } from "@/lib/labels";
 import { resolveRestSec } from "@/lib/plan";
 import { prisma } from "@/lib/prisma";
-import { CURRENT_USER_ID } from "@/lib/user";
+import { getCurrentUserId } from "@/lib/user";
 
 export const metadata: Metadata = { title: "Buổi tập · Gym Tracker" };
 
@@ -40,6 +40,7 @@ const libSelect = {
 } as const;
 
 async function SessionView({ params }: { params: Params }) {
+  const userId = await getCurrentUserId();
   const { id } = await params;
   const session = await prisma.workoutSession.findUnique({
     where: { id },
@@ -51,7 +52,7 @@ async function SessionView({ params }: { params: Params }) {
       sets: { orderBy: [{ completedAt: "asc" }], include: { exercise: { select: libSelect } } },
     },
   });
-  if (!session || session.userId !== CURRENT_USER_ID) notFound();
+  if (!session || session.userId !== userId) notFound();
 
   // Danh sách bài: theo plan, cộng thêm bài đã ghi nhưng không (còn) trong plan
   type Lib = (typeof session.sets)[number]["exercise"];
@@ -69,7 +70,7 @@ async function SessionView({ params }: { params: Params }) {
   const prevSets = await prisma.sessionSet.findMany({
     where: {
       libraryId: { in: rows.map((r) => r.lib.id) },
-      session: { userId: CURRENT_USER_ID, id: { not: session.id }, endedAt: { not: null } },
+      session: { userId, id: { not: session.id }, endedAt: { not: null } },
     },
     orderBy: [{ session: { startedAt: "desc" } }, { setNumber: "asc" }],
     select: {

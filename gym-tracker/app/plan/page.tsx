@@ -7,7 +7,7 @@ import { RenamePlan } from "@/components/plan/rename-plan";
 import { MUSCLE_LABEL, WEEKDAY_FULL } from "@/lib/labels";
 import { todayDayOfWeek } from "@/lib/plan";
 import { prisma } from "@/lib/prisma";
-import { CURRENT_USER_ID } from "@/lib/user";
+import { getCurrentUserId } from "@/lib/user";
 
 export const metadata: Metadata = { title: "Plan của tôi · Gym Tracker" };
 
@@ -24,8 +24,9 @@ export default function PlanPage() {
 
 async function PlanOverview() {
   await connection();
+  const userId = await getCurrentUserId();
   const plan = await prisma.workoutPlan.findFirst({
-    where: { userId: CURRENT_USER_ID, active: true },
+    where: { userId, active: true },
     orderBy: { createdAt: "desc" },
     include: {
       planDays: {

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { clonePlanFromTemplate, mondayOfThisWeek } from "@/lib/plan";
 import { prisma } from "@/lib/prisma";
-import { CURRENT_USER_ID } from "@/lib/user";
+import { getCurrentUserId } from "@/lib/user";
 
 export type FormState = { error?: string; ok?: boolean } | null;
 
@@ -43,17 +43,19 @@ class FieldError extends Error {}
 
 /** PlanDay phải thuộc plan của user hiện tại — chặn sửa dữ liệu của người khác qua id giả. */
 async function ownedDay(planDayId: string) {
+  const userId = await getCurrentUserId();
   const day = await prisma.planDay.findUnique({ where: { id: planDayId }, include: { plan: true } });
-  if (!day || day.plan.userId !== CURRENT_USER_ID) throw new Error("Không tìm thấy ngày tập");
+  if (!day || day.plan.userId !== userId) throw new Error("Không tìm thấy ngày tập");
   return day;
 }
 
 async function ownedExercise(id: string) {
+  const userId = await getCurrentUserId();
   const ex = await prisma.planExercise.findUnique({
     where: { id },
     include: { planDay: { include: { plan: true } }, library: { select: { kind: true } } },
   });
-  if (!ex || ex.planDay.plan.userId !== CURRENT_USER_ID) throw new Error("Không tìm thấy bài tập");
+  if (!ex || ex.planDay.plan.userId !== userId) throw new Error("Không tìm thấy bài tập");
   return ex;
 }
 
@@ -83,8 +85,9 @@ async function reindex(tx: Prisma.TransactionClient, planDayId: string) {
 /** Clone template thành plan active (tắt plan cũ), đánh dấu đã onboarding, về Home. */
 export async function choosePlan(templateSlug: string) {
   if (typeof templateSlug !== "string" || !templateSlug) throw new Error("Thiếu template");
-  await clonePlanFromTemplate(templateSlug, CURRENT_USER_ID);
-  await prisma.user.update({ where: { id: CURRENT_USER_ID }, data: { onboardingDone: true } });
+  const userId = await getCurrentUserId();
+  await clonePlanFromTemplate(templateSlug, userId);
+  await prisma.user.update({ where: { id: userId }, data: { onboardingDone: true } });
   refresh();
   redirect("/");
 }
@@ -97,11 +100,13 @@ export async function createCustomPlan(_prev: FormState, fd: FormData): Promise<
   if (name.length > 60) return { error: "Tên plan tối đa 60 ký tự" };
   if (days.length === 0) return { error: "Chọn ít nhất 1 ngày tập" };
 
+  const userId = await getCurrentUserId();
+
   await prisma.$transaction(async (tx) => {
-    await tx.workoutPlan.updateMany({ where: { userId: CURRENT_USER_ID, active: true }, data: { active: false } });
+    await tx.workoutPlan.updateMany({ where: { userId, active: true }, data: { active: false } });
     await tx.workoutPlan.create({
       data: {
-        userId: CURRENT_USER_ID,
+        userId,
         name,
         weekStart: mondayOfThisWeek(),
         active: true,
@@ -110,7 +115,7 @@ export async function createCustomPlan(_prev: FormState, fd: FormData): Promise<
         },
       },
     });
-    await tx.user.update({ where: { id: CURRENT_USER_ID }, data: { onboardingDone: true } });
+    await tx.user.update({ where: { id: userId }, data: { onboardingDone: true } });
   });
 
   refresh();
@@ -122,7 +127,8 @@ export async function renamePlan(_prev: FormState, fd: FormData): Promise<FormSt
   const name = str(fd, "name");
   if (!name) return { error: "Tên plan không được trống" };
   if (name.length > 60) return { error: "Tên plan tối đa 60 ký tự" };
-  const r = await prisma.workoutPlan.updateMany({ where: { id: planId, userId: CURRENT_USER_ID }, data: { name } });
+  const userId = await getCurrentUserId();
+  const r = await prisma.workoutPlan.updateMany({ where: { id: planId, userId }, data: { name } });
   if (r.count === 0) return { error: "Không tìm thấy plan" };
   refresh();
   return { ok: true };
@@ -153,7 +159,8 @@ export async function addExercise(planDayId: string, librarySlug: string) {
   const day = await ownedDay(planDayId);
   const lib = await prisma.exerciseLibrary.findUnique({ where: { slug: librarySlug } });
   if (!lib) throw new Error("Không tìm thấy bài tập");
-  const user = await prisma.user.findUnique({ where: { id: CURRENT_USER_ID }, select: { defaultRestSec: true } });
+  const userId = await getCurrentUserId();
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { defaultRestSec: true } });
 
   const target =
     lib.kind === "CARDIO"

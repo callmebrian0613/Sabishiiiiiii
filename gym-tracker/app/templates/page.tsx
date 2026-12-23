@@ -6,7 +6,7 @@ import { TemplateCard } from "@/components/plan/template-card";
 import { GOAL_LABEL, LEVEL_LABEL } from "@/lib/labels";
 import { prisma } from "@/lib/prisma";
 import { templateSummaryInclude, toPlanSummary } from "@/lib/templates";
-import { CURRENT_USER_ID } from "@/lib/user";
+import { getCurrentUserId } from "@/lib/user";
 
 export const metadata: Metadata = { title: "Plan mẫu · Gym Tracker" };
 
@@ -40,6 +40,8 @@ async function TemplateList({ searchParams }: { searchParams: SearchParams }) {
   const goal = Object.values(Goal).find((g) => g === one(sp.goal));
   const days = DAYS.find((d) => d === one(sp.days));
 
+  const userId = await getCurrentUserId();
+
   const [templates, active] = await Promise.all([
     prisma.workoutPlanTemplate.findMany({
       where: { level, goal, daysPerWeek: days ? Number(days) : undefined },
@@ -47,7 +49,7 @@ async function TemplateList({ searchParams }: { searchParams: SearchParams }) {
       include: templateSummaryInclude,
     }),
     prisma.workoutPlan.findFirst({
-      where: { userId: CURRENT_USER_ID, active: true },
+      where: { userId, active: true },
       select: { fromTemplateId: true },
     }),
   ]);

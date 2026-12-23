@@ -8,7 +8,7 @@ import { AddExerciseButton } from "@/components/plan/exercise-picker";
 import { ExerciseRow, type PlanExerciseItem } from "@/components/plan/exercise-row";
 import { WEEKDAY_FULL, WEEKDAY_SHORT } from "@/lib/labels";
 import { prisma } from "@/lib/prisma";
-import { CURRENT_USER_ID } from "@/lib/user";
+import { getCurrentUserId } from "@/lib/user";
 
 export const metadata: Metadata = { title: "Sửa ngày tập · Gym Tracker" };
 
@@ -29,8 +29,9 @@ async function DayEditor({ params }: { params: Params }) {
   const dow = Number((await params).dow);
   if (!Number.isInteger(dow) || dow < 1 || dow > 7) notFound();
 
+  const userId = await getCurrentUserId();
   const plan = await prisma.workoutPlan.findFirst({
-    where: { userId: CURRENT_USER_ID, active: true },
+    where: { userId, active: true },
     orderBy: { createdAt: "desc" },
     select: {
       id: true,

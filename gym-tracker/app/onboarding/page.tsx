@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { OnboardingWizard } from "@/components/onboarding/wizard";
 import { prisma } from "@/lib/prisma";
-import { CURRENT_USER_ID } from "@/lib/user";
+import { getCurrentUserId } from "@/lib/user";
 
 export const metadata: Metadata = { title: "Gợi ý plan · Gym Tracker" };
 
@@ -22,9 +22,10 @@ export default function OnboardingPage() {
 
 async function WizardWithUser() {
   await connection();
+  const userId = await getCurrentUserId();
   const [user, activePlans] = await Promise.all([
-    prisma.user.findUnique({ where: { id: CURRENT_USER_ID } }),
-    prisma.workoutPlan.count({ where: { userId: CURRENT_USER_ID, active: true } }),
+    prisma.user.findUnique({ where: { id: userId } }),
+    prisma.workoutPlan.count({ where: { userId, active: true } }),
   ]);
 
   // Làm lại onboarding → điền sẵn câu trả lời cũ

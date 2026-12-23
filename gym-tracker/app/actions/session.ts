@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { paceSecPerKm } from "@/lib/format";
 import { todayDateOnly } from "@/lib/plan";
 import { prisma } from "@/lib/prisma";
-import { CURRENT_USER_ID } from "@/lib/user";
+import { getCurrentUserId } from "@/lib/user";
 
 export type LogSetInput = {
   sessionId: string;
@@ -36,14 +36,16 @@ function refresh(sessionId: string) {
 
 /** Session phải của user hiện tại. */
 async function ownedSession(id: string) {
+  const userId = await getCurrentUserId();
   const s = await prisma.workoutSession.findUnique({ where: { id } });
-  if (!s || s.userId !== CURRENT_USER_ID) throw new Error("Không tìm thấy buổi tập");
+  if (!s || s.userId !== userId) throw new Error("Không tìm thấy buổi tập");
   return s;
 }
 
 async function ownedSet(id: string) {
+  const userId = await getCurrentUserId();
   const set = await prisma.sessionSet.findUnique({ where: { id }, include: { session: true } });
-  if (!set || set.session.userId !== CURRENT_USER_ID) throw new Error("Không tìm thấy set");
+  if (!set || set.session.userId !== userId) throw new Error("Không tìm thấy set");
   return set;
 }
 
@@ -60,18 +62,19 @@ class InputError extends Error {}
 
 /** Bắt đầu (hoặc tiếp tục) buổi tập hôm nay cho 1 ngày trong plan. */
 export async function startSession(planDayId: string) {
+  const userId = await getCurrentUserId();
   const day = await prisma.planDay.findUnique({ where: { id: planDayId }, include: { plan: true } });
-  if (!day || day.plan.userId !== CURRENT_USER_ID) throw new Error("Không tìm thấy ngày tập");
+  if (!day || day.plan.userId !== userId) throw new Error("Không tìm thấy ngày tập");
 
   const date = todayDateOnly();
   const open = await prisma.workoutSession.findFirst({
-    where: { userId: CURRENT_USER_ID, planDayId, date, endedAt: null },
+    where: { userId, planDayId, date, endedAt: null },
     orderBy: { createdAt: "desc" },
   });
   const session =
     open ??
     (await prisma.workoutSession.create({
-      data: { userId: CURRENT_USER_ID, planDayId, date, startedAt: new Date() },
+      data: { userId, planDayId, date, startedAt: new Date() },
     }));
 
   revalidatePath("/");

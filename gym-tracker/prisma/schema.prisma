@@ -98,7 +98,11 @@ enum Sex {
 // USER
 // =====================================================
 model User {
-  id            String @id @default(cuid())
+  /// Sau AC-10: id chính là id của tài khoản Supabase Auth (UUID dạng chuỗi).
+  /// Giữ @default(cuid()) để seed tạo được user mặc định khi chưa đăng nhập.
+  id            String  @id @default(cuid())
+  email         String? @unique
+  avatarUrl     String?
   name          String
   heightCm      Float?
   startWeightKg Float?

@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { CURRENT_USER_ID } from "@/lib/user";
+import { getCurrentUserId } from "@/lib/user";
 
 // Tiến độ (roadmap bước 13) — tính từ các buổi ĐÃ KẾT THÚC.
 //
@@ -74,8 +74,9 @@ function pointOf(s: Row, sets: Row["sets"]): (SessionPoint & { metric: "e1rm" | 
 }
 
 async function loadSessions(since: Date | null): Promise<Row[]> {
+  const userId = await getCurrentUserId();
   return prisma.workoutSession.findMany({
-    where: { userId: CURRENT_USER_ID, endedAt: { not: null }, ...(since && { date: { gte: since } }) },
+    where: { userId, endedAt: { not: null }, ...(since && { date: { gte: since } }) },
     orderBy: [{ date: "asc" }, { startedAt: "asc" }],
     select: {
       id: true,
@@ -96,8 +97,9 @@ async function loadSessions(since: Date | null): Promise<Row[]> {
 export async function getExerciseSeries(slug: string) {
   const lib = await prisma.exerciseLibrary.findUnique({ where: { slug }, select: { id: true, slug: true, name: true, nameVi: true, kind: true } });
   if (!lib) return null;
+  const userId = await getCurrentUserId();
   const rows = await prisma.workoutSession.findMany({
-    where: { userId: CURRENT_USER_ID, endedAt: { not: null }, sets: { some: { libraryId: lib.id } } },
+    where: { userId, endedAt: { not: null }, sets: { some: { libraryId: lib.id } } },
     orderBy: [{ date: "asc" }, { startedAt: "asc" }],
     select: {
       id: true,

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { ACTIVITY_LEVELS } from "@/lib/energy";
 import { prisma } from "@/lib/prisma";
-import { CURRENT_USER_ID } from "@/lib/user";
+import { getCurrentUserId } from "@/lib/user";
 
 export type BodyFormState = { ok?: boolean; error?: string; message?: string } | null;
 
@@ -51,17 +51,18 @@ export async function saveBodyEntry(_prev: BodyFormState, fd: FormData): Promise
       caloriesIn: num(fd, "caloriesIn", 0, 15000, "Calo nạp", true),
       caloriesOut: num(fd, "caloriesOut", 0, 5000, "Calo buổi tập", true), // calo BUỔI TẬP từ đồng hồ
     };
-    const key = { userId_date: { userId: CURRENT_USER_ID, date } };
+    const userId = await getCurrentUserId();
+    const key = { userId_date: { userId, date } };
     const hasBody = Object.values(body).some((v) => v != null);
     const hasCal = Object.values(cal).some((v) => v != null);
 
     await prisma.$transaction([
       hasBody
-        ? prisma.bodyMetric.upsert({ where: key, create: { userId: CURRENT_USER_ID, date, ...body }, update: body })
-        : prisma.bodyMetric.deleteMany({ where: { userId: CURRENT_USER_ID, date } }),
+        ? prisma.bodyMetric.upsert({ where: key, create: { userId, date, ...body }, update: body })
+        : prisma.bodyMetric.deleteMany({ where: { userId, date } }),
       hasCal
-        ? prisma.dailyCalorie.upsert({ where: key, create: { userId: CURRENT_USER_ID, date, ...cal }, update: cal })
-        : prisma.dailyCalorie.deleteMany({ where: { userId: CURRENT_USER_ID, date } }),
+        ? prisma.dailyCalorie.upsert({ where: key, create: { userId, date, ...cal }, update: cal })
+        : prisma.dailyCalorie.deleteMany({ where: { userId, date } }),
     ]);
 
     revalidatePath("/me");
@@ -88,8 +89,9 @@ export async function saveProfile(_prev: BodyFormState, fd: FormData): Promise<B
     const sex = sexRaw === "MALE" || sexRaw === "FEMALE" ? sexRaw : null;
     const factor = Number(fd.get("activityFactor"));
     const activityFactor = ACTIVITY_LEVELS.some((a) => a.factor === factor) ? factor : undefined;
+    const userId = await getCurrentUserId();
     await prisma.user.update({
-      where: { id: CURRENT_USER_ID },
+      where: { id: userId },
       data: {
         heightCm,
         startWeightKg,
