@@ -9,7 +9,8 @@
 //   npm run seed:demo -- --clear-body --from 2026-12-01 --to 2026-12-15
 //                                             → xóa MỌI chỉ số cơ thể + calo trong khoảng đó (kể cả dữ liệu thật!)
 //
-// Mọi buổi tạo ra có notes = "demo-data" → xóa được mà không đụng dữ liệu thật.
+// Mọi buổi tạo ra có isDemo = true → xóa được mà không đụng dữ liệu thật.
+// (Cột `notes` là ghi chú của người dùng — không dùng để đánh dấu demo.)
 // Chạy lại sẽ xóa demo cũ trước rồi tạo mới. Không tạo buổi vào ngày đã có buổi tập thật.
 // Chỉ số cơ thể không có cột ghi chú để đánh dấu demo → --with-body chỉ ghi vào ngày CHƯA có dữ liệu,
 // còn --clear-body xóa theo khoảng ngày (bắt buộc truyền --from/--to).
@@ -19,7 +20,6 @@ import { dayEnergy } from "../lib/energy";
 
 const prisma = new PrismaClient();
 const USER = "default-user";
-const TAG = "demo-data";
 
 // Mức tạ khởi điểm (kg) theo bài — level trung bình/nâng cao. null = tự trọng (pull-up…)
 const BASE_KG: Record<string, number | null> = {
@@ -75,7 +75,7 @@ function roundKg(kg: number, base: number) {
 }
 
 async function clear() {
-  const r = await prisma.workoutSession.deleteMany({ where: { userId: USER, notes: TAG } });
+  const r = await prisma.workoutSession.deleteMany({ where: { userId: USER, isDemo: true } });
   return r.count;
 }
 
@@ -287,7 +287,7 @@ async function main() {
         date: dateOnly,
         startedAt,
         endedAt: new Date(t + (2 + rand() * 4) * 60000),
-        notes: TAG,
+        isDemo: true,
         sets: { create: sets },
       },
     });

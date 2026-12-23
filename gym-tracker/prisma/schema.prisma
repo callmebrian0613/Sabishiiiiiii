@@ -281,7 +281,10 @@ model WorkoutSession {
   userId    String
   date      DateTime  @db.Date
   planDayId String?
+  /// Ghi chú của người dùng cho buổi tập. KHÔNG dùng cột này để đánh dấu gì khác.
   notes     String?
+  /// Buổi tập do `seed-demo-history.ts` tạo — để xoá dữ liệu demo mà không đụng dữ liệu thật.
+  isDemo    Boolean   @default(false)
   startedAt DateTime?
   endedAt   DateTime?
   createdAt DateTime  @default(now())
