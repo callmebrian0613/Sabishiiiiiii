@@ -19,7 +19,30 @@ import { PrismaClient } from "@prisma/client";
 import { dayEnergy } from "../lib/energy";
 
 const prisma = new PrismaClient();
-const USER = "default-user";
+/**
+ * Tài khoản nhận dữ liệu demo. Trước khi có đăng nhập thì luôn là `default-user`;
+ * giờ mỗi người một tài khoản nên phải chọn đúng, nếu không demo sẽ rơi vào tài khoản khác.
+ *   --email a@b.c  → đúng tài khoản đó
+ *   không truyền   → nếu DB chỉ có 1 tài khoản thì dùng luôn, nhiều hơn thì bắt chỉ rõ
+ */
+let USER = "";
+
+async function resolveUser() {
+  const email = arg("email");
+  if (email) {
+    const u = await prisma.user.findUnique({ where: { email }, select: { id: true, name: true, email: true } });
+    if (!u) throw new Error(`Không có tài khoản nào với email ${email}`);
+    return u;
+  }
+  const all = await prisma.user.findMany({ select: { id: true, name: true, email: true } });
+  if (all.length === 0) throw new Error("Chưa có tài khoản nào — đăng nhập vào app một lần trước đã");
+  if (all.length > 1) {
+    const list = all.map((u) => `  --email ${u.email ?? "(chưa có email)"}  → ${u.name}`).join("\n");
+    throw new Error(`Có ${all.length} tài khoản, phải chỉ rõ dùng cái nào:
+${list}`);
+  }
+  return all[0];
+}
 
 // Mức tạ khởi điểm (kg) theo bài — level trung bình/nâng cao. null = tự trọng (pull-up…)
 const BASE_KG: Record<string, number | null> = {
@@ -139,6 +162,10 @@ async function seedBody(from: string, to: string, trainingDow: Set<number>, star
 }
 
 async function main() {
+  const target = await resolveUser();
+  USER = target.id;
+  console.log(`👤 Tài khoản: ${target.name} <${target.email ?? "chưa có email"}>`);
+
   if (process.argv.includes("--clear")) {
     console.log(`🧹 Đã xóa ${await clear()} buổi demo`);
     return;

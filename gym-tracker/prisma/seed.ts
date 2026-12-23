@@ -229,12 +229,19 @@ async function main() {
   const all = (await res.json()) as ExerciseDb[];
   console.log(`✓ Fetched ${all.length} exercises`);
 
-  await prisma.user.upsert({
-    where: { id: 'default-user' },
-    update: {},
-    create: { id: 'default-user', name: 'Hien Mai' },
-  });
-  console.log('✓ Default user ready');
+  // User mặc định CHỈ dành cho lúc chưa cấu hình đăng nhập (xem lib/user.ts).
+  // Khi đã có Supabase Auth, tài khoản sinh ra lúc đăng nhập lần đầu — tạo thêm user này
+  // chỉ làm script seed:demo không biết nên chọn tài khoản nào.
+  if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    console.log('• Đã cấu hình Supabase Auth → bỏ qua user mặc định');
+  } else {
+    await prisma.user.upsert({
+      where: { id: 'default-user' },
+      update: {},
+      create: { id: 'default-user', name: 'Hien Mai' },
+    });
+    console.log('✓ Default user ready (chế độ chưa có đăng nhập)');
+  }
 
   // Seed từ free-exercise-db
   let ok = 0, skip = 0;
