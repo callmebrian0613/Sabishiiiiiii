@@ -1,29 +1,89 @@
 # Gym Tracking Webapp — Technical Plan
 
 ## Mục tiêu
-Webapp theo dõi tập gym cá nhân, responsive cho iPhone 13 / 15. **Giai đoạn 1: chạy local với Postgres.** Giai đoạn 2: deploy Vercel + cloud Postgres.
 
-**Design:** kế thừa VizHIS design system — font Poppins, primary blue `#2771e7`, gray text palette. Chi tiết: xem `design-system.md` trong project docs.
+Webapp theo dõi tập gym, mobile-first cho iPhone 13 / 15.
 
-## Tính năng chính
-1. **Onboarding gợi ý plan** cho người mới chưa biết tập gì
-2. Chỉnh workout plan theo tuần (tự tạo hoặc clone từ template)
-3. Mỗi ngày trong plan: chọn nhóm cơ + exercises từ thư viện
-4. Mỗi session log: **strength** (kg × reps × sets + rest) hoặc **cardio** (duration + distance + heart rate)
-5. Body metrics theo ngày: cân nặng, calo in/out, số đo vòng
-6. Progress tracking: so sánh tuần/tháng/vs thời điểm bắt đầu
-7. Home screen hiển thị lịch tập hôm nay
-8. Mỗi bài có hướng dẫn + ảnh minh họa + video YouTube (optional)
-9. Thư viện bài tập filter theo nhóm cơ + level + equipment + kind
-10. Body picker — tap nhóm cơ → dropdown bài liên quan
+**Người dùng:** chủ yếu cho cá nhân, nhưng **mỗi người (gia đình, bạn bè) có tài khoản riêng** — không phải app một người. Dữ liệu đã tách theo `userId` từ đầu nên không cần đổi mô hình dữ liệu.
+**Các tính năng mạng xã hội / nhóm luyện tập để sang Release 2** (xem bảng dưới).
+
+**Design:** kế thừa VizHIS design system — font Poppins, primary blue `#2771e7`, gray text palette. Chi tiết: `design-system.md`.
+**Môi trường dev + quy ước code:** xem `CLAUDE.md` ở gốc repo.
+
+---
+
+## Phạm vi theo release
+
+| # | Feature | Trạng thái | Release |
+|---|---|---|---|
+| 1 | **User Registration & Login** — đăng ký / đăng nhập bằng email hoặc social | ❌ Chưa | **R1** |
+| 2 | **User Profile** — chiều cao, cân nặng, tuổi, giới tính, mục tiêu | ✅ Xong | R1 |
+| 3 | **Workout Logging** — set, rep, kg, ghi chú mỗi set | 🟡 Thiếu ô ghi chú | **R1** |
+| 4 | **Exercise Library** — theo nhóm cơ, hướng dẫn, ảnh, video | ✅ Xong | R1 |
+| 5 | **Workout Plans / Templates** — tạo, lưu, dùng lại (PPL…) | ✅ Xong | R1 |
+| 6 | **Rest Timer** — tự chạy sau mỗi set | ✅ Xong | R1 |
+| 7 | **Workout History & Calendar** | ✅ Xong | R1 |
+| 8 | **Progress Charts** — khối lượng, volume, tần suất | ✅ Xong | R1 |
+| 9 | **Personal Records (PR)** | ✅ Xong | R1 |
+| 10 | **Body Measurement** — cân nặng, số đo, **ảnh tiến độ** | 🟡 Thiếu ảnh | **R1** |
+| 11 | **Goal Setting** — mục tiêu cân nặng / mức tạ / số buổi + theo dõi | 🟡 Chỉ có loại mục tiêu | **R1** |
+| 12 | **Reminders & Notifications** — nhắc lịch tập, nhắc buổi bỏ lỡ | 🟡 Chỉ có báo hết giờ nghỉ | **R1** |
+| 13 | **Nutrition / Calorie Log** — ghi món ăn, calo, nước | 🟡 Chỉ có tổng calo/ngày | **R1** |
+| 14 | ~~Wearable & Health App Sync~~ | ❌ | **Bỏ khỏi R1** — xem *Ràng buộc kỹ thuật* |
+| 15 | Social Sharing | ❌ | R2 |
+| 16 | ~~Data Export (CSV / PDF)~~ | ❌ | **Bỏ khỏi R1** |
+| 17 | **Capture calo through foods** — chụp ảnh món ăn, AI ước tính calo | ❌ Chưa | **R1** |
+| 18 | **AI Coach** — tư vấn lộ trình / thực phẩm (UC01), đề xuất buổi tập tiếp theo (UC02) | ❌ Chưa | **R1** |
+| 19 | **AI Gym DNA** — tìm pattern hiệu quả của riêng user (8 vs 12 reps, nghỉ 2 vs 3 phút) | ❌ Chưa | **R1** |
+| 20 | **Recovery** — theo dõi giấc ngủ + thời gian hồi phục | ❌ Chưa | **R1** |
+| 21 | Tạo nhóm luyện tập | ❌ | R2 |
+| 22 | Nhóm của tôi | ❌ | R2 |
+| 23 | Quản lý nhóm (chỉ admin) | ❌ | R2 |
+| 24 | Mời bạn bè vào nhóm (admin, invite link) | ❌ | R2 |
+| 25 | Theo dõi tiến trình của bạn bè | ❌ | R2 |
+| 26 | Nhắc nhở bạn bè (in-app + push) | ❌ | R2 |
+
+**Release 1 = 17 feature** (8 đã xong, 4 làm dở, 5 làm mới).
+**Release 2 = nhóm luyện tập + social** (15, 21–26) — cần thêm bảng `Group`, `GroupMember`, `Invite`, phân quyền admin, bảng tin, push cho người khác.
+
+---
+
+## Trạng thái hiện tại (đã build)
+
+| Màn | Đường dẫn | Ghi chú |
+|---|---|---|
+| Home — lịch tập hôm nay | `/` | bắt đầu / tiếp tục / đã hoàn thành buổi tập |
+| Thư viện | `/library`, `/library/body`, `/exercise/[slug]` | 897 bài, lọc bằng bottom sheet, body picker |
+| Plan | `/plan`, `/plan/day/[dow]`, `/plan/new`, `/templates` | sửa plan, tự tạo, 5 template |
+| Onboarding | `/onboarding` | wizard 4 bước → gợi ý plan |
+| Buổi tập | `/session/[id]` | bảng set, rest timer, cardio, trang xem lại |
+| Lịch sử | `/history` | lịch theo tháng, ngày bỏ lỡ |
+| Tiến độ | `/progress`, `/progress/[slug]` | volume, 1RM Epley, PR |
+| Tôi | `/me`, `/me/profile` | cân nặng, số đo, calo, hồ sơ |
+
+**Code tham chiếu** (thay cho các đoạn code mẫu cũ trong plan này — bản trong repo mới là bản đúng):
+
+| Việc | File |
+|---|---|
+| Clone template → plan (có transaction) | `lib/plan.ts` |
+| Ngày / tuần cho cột `@db.Date` | `lib/plan.ts` — `todayDateOnly`, `mondayOfThisWeek` |
+| Pace, định dạng cardio | `lib/format.ts` |
+| Thống kê buổi tập | `lib/session-stats.ts` |
+| Tiến độ, 1RM, PR | `lib/progress.ts` |
+| Ước tính calo (BMR + buổi tập) | `lib/energy.ts` |
+| Gợi ý template theo onboarding | `lib/plan-match.ts` |
+
+---
 
 ## Nguồn data
 
 | Nguồn | Loại | Số lượng | Ảnh |
 |---|---|---|---|
-| [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (jsdelivr) | Strength, stretching, plyometrics, strongman | ~870 | 2 ảnh/bài |
-| `seed.ts` custom | Cardio (treadmill, bike, elliptical, rowing, stair, run, cycle, swim, jump rope) | 9 | YouTube thumb |
-| `seed-templates.ts` | **Plan templates** để suggest cho user mới | 5 | — |
+| [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (jsdelivr) | Strength, stretching, plyometrics, strongman | 887 | 2 ảnh/bài |
+| `seed.ts` custom | Cardio (treadmill, bike, elliptical, rowing, stair, run, cycle, swim, jump rope) + pike push-up | 10 | YouTube thumb |
+| `seed-templates.ts` | Plan templates để suggest cho user mới | 5 | — |
+| `seed-demo-history.ts` | Dữ liệu demo (buổi tập, cân nặng, calo) — `notes = "demo-data"` | — | — |
+| **Cần chọn cho feature 13** | CSDL thực phẩm (Open Food Facts / USDA FoodData Central / tự nhập món Việt) | ? | — |
 
 ## ExerciseKind — quyết định UI logger
 
@@ -34,6 +94,8 @@ Webapp theo dõi tập gym cá nhân, responsive cho iPhone 13 / 15. **Giai đo�
 | STRETCHING | duration | ❌ |
 | PLYOMETRIC | reps hoặc duration | ✅ nếu nhiều set |
 | STRONGMAN | weight + duration | ✅ |
+
+Bài `force = STATIC` (plank, side bridge…) tuy là STRENGTH nhưng logger dùng **giây** thay cho reps.
 
 ## Rest time — 3 tầng ưu tiên (STRENGTH)
 
@@ -51,204 +113,175 @@ Webapp theo dõi tập gym cá nhân, responsive cho iPhone 13 / 15. **Giai đo�
 | Fat Loss 5 ngày (strength+cardio) | Intermediate | Lose fat | Full gym | 5 | 60 |
 | PPL 6 ngày (gym) | Intermediate | Build muscle | Full gym | 6 | 75 |
 
-## Acceptance Criteria
+> Chưa có template cho level **Advanced**, và chưa có plan ngắn (~45 phút/buổi). Cân nhắc bổ sung ở R1.
 
-### AC-0: Onboarding + suggest plan (user mới)
-- Mới (`User.onboardingDone = false`) → wizard 4 bước: Level / Goal / Equipment / Schedule
-- Query template matching → hiện 2-3 options → clone sang `WorkoutPlan` active
-- Không match → CTA "Tự tạo plan"
+---
 
-### AC-0b: Browse templates (`/templates`)
-- List tất cả templates, filter theo level/goal/days
-- "Dùng plan này" → clone + deactivate plan cũ
+## Acceptance Criteria — đã đạt
 
-### AC-1: Home screen — lịch tập hôm nay
-- Card "Hôm nay — [Thứ, ngày]" + list exercises
-- Rest day → "Nghỉ ngơi 💤"
-- Chưa plan → CTA onboarding/templates
+| AC | Nội dung |
+|---|---|
+| AC-0 | Onboarding wizard 4 bước → gợi ý 2–3 template → clone thành plan active |
+| AC-0b | `/templates` — lọc theo level / goal / days, đánh dấu plan đang dùng |
+| AC-1 | Home — lịch hôm nay, ngày nghỉ, CTA khi chưa có plan, bắt đầu buổi tập |
+| AC-2 | `/exercise/[slug]` — carousel ảnh, hướng dẫn, badge, video |
+| AC-3 | `/library` — lưới card + bộ lọc (bottom sheet, không kéo ngang) |
+| AC-4 | Body picker — chạm nhóm cơ → bài liên quan + nút Cardio |
+| AC-5 | Seed library + templates |
+| AC-6 | Logger STRENGTH + rest timer (±15s, skip, beep, rung, notification, Wake Lock) |
+| AC-7 | Logger CARDIO — thời gian, quãng đường, nhịp tim, pace tự tính |
+| AC-8 | Lịch sử + xem lại buổi tập + lịch theo tháng |
+| AC-9 | Design system VizHIS, bottom nav 4 tab, tap target ≥ 44px |
 
-### AC-2: Exercise detail
-- `/exercise/[slug]` — carousel ảnh + instructions + badges + video
+## Acceptance Criteria — Release 1 còn lại
 
-### AC-3: Library có filter
-- `/library` — grid cards + filter nhóm cơ/level/equipment/mechanic/kind
+### AC-10: Đăng nhập & tài khoản (feature 1) — **chặn deploy**
+- Đăng ký / đăng nhập; mỗi người một tài khoản riêng (chú, gia đình, bạn bè)
+- Chặn mọi trang khi chưa đăng nhập (Next 16: `proxy.ts`)
+- Thay `CURRENT_USER_ID` (58 chỗ / 16 file, `lib/user.ts`) bằng `getCurrentUserId()` lấy từ session
+- **Chuyển dữ liệu `default-user` hiện có sang tài khoản thật của chú** — không được mất lịch sử
+- User mới → vào thẳng onboarding
+- *Chưa chốt:* Supabase Auth / Auth.js / Better Auth, và hình thức (Google / email). Nghiên cứu trước khi làm.
 
-### AC-4: Body picker
-- SVG body → tap nhóm cơ → dropdown bài tập
-- Button "Cardio" riêng
+### AC-11: PWA — cài ra màn hình chính
+- `manifest.json` + icon + service worker
+- **Bắt buộc trước AC-12**: trên iOS, web push chỉ chạy khi app được "Thêm vào màn hình chính" (iOS 16.4+)
+- Safe-area cho tai thỏ và thanh home
 
-### AC-5: Seed data
-- `seed.ts` + `seed-templates.ts` chạy liên tiếp
+### AC-12: Nhắc nhở & thông báo (feature 12)
+- Nhắc trước giờ tập theo plan (giờ do user chọn)
+- Nhắc khi bỏ lỡ buổi tập (dùng lại logic "ngày bỏ lỡ" của `/history`)
+- Web Push (VAPID) + lưu subscription; bật/tắt trong `/me/profile`
 
-### AC-6: Session logger STRENGTH + rest timer
-- Modal timer đếm ngược, +15s/-15s/Skip, beep + rung + notification + Wake Lock
+### AC-13: Mục tiêu (feature 11)
+- Đặt mục tiêu: cân nặng đích, mức tạ đích cho 1 bài, số buổi/tuần
+- Thanh tiến độ + trạng thái (đúng tiến độ / chậm / đã đạt), tính từ dữ liệu có sẵn
+- Hiện ở Home và `/progress`
 
-### AC-7: Session logger CARDIO
-- Form duration/distance/HR, auto tính pace
+### AC-14: Ghi chú mỗi set (hoàn thiện feature 3)
+- Ô ghi chú cho từng set và cho cả buổi (`SessionSet.notes`, `WorkoutSession.notes` — DB đã có cột)
+- Hiện lại ở trang xem lại buổi tập
+- ⚠️ `WorkoutSession.notes` đang bị seed demo dùng làm nhãn `"demo-data"` → cần đổi sang cột riêng trước
 
-### AC-8: History + stats
-- Replay session, tổng thời gian, avg rest, cardio stats
+### AC-15: Nhật ký dinh dưỡng (feature 13)
+- Ghi theo bữa (sáng / trưa / tối / phụ): tên món, khẩu phần, calo, đạm/tinh bột/béo
+- Ghi lượng nước uống
+- Tổng ngày tự cộng vào thẻ "Hôm nay nên ăn" sẵn có (`lib/energy.ts`)
+- Lưu "món hay ăn" để chọn lại nhanh
+- *Cần chọn:* nguồn CSDL thực phẩm (Open Food Facts / USDA / tự nhập món Việt)
 
-### AC-9: Design system — Match VizHIS
-- Font **Poppins** (Google Fonts) cho toàn app
-- Primary color `#2771e7` (var `--primary-500`)
-- Tất cả component dùng CSS variables / Tailwind token — không hardcode hex
-- Form field: label luôn trên field (không floating MUI style)
-- Card: `rounded-lg border-gray-100 bg-white`
-- Chi tiết full palette + Tailwind config + globals.css → xem `design-system.md`
+### AC-16: Chụp ảnh món ăn → AI ước tính calo (feature 17)
+- Chụp / chọn ảnh → Claude API (vision) → trả tên món + calo + macro ước tính
+- Người dùng **sửa được trước khi lưu** (AI chỉ gợi ý, không tự ghi)
+- Ảnh lưu ở object storage; nêu rõ là ước tính
+- Phụ thuộc AC-15
 
-**Khác biệt mobile-first so với VizHIS web:**
-- Bottom nav 4 tab (Home / Library / History / Me) thay sidebar
-- Table → stacked cards
-- Modal full-screen trên mobile
-- Tap target ≥ 44px
+### AC-17: AI Coach (feature 18)
+- **UC01** — tư vấn lộ trình, bài tập, thực phẩm, TPCN dựa trên hồ sơ + lịch sử thật
+- **UC02** — đề xuất buổi tập tiếp theo (mức tạ, số rep) dựa trên buổi trước, PR, mức độ hồi phục
+- Chạy server-side (API key không lộ ra client), có giới hạn số lần gọi
+- Lời khuyên y tế / TPCN phải kèm cảnh báo
+
+### AC-18: AI Gym DNA (feature 19)
+- Phân tích lịch sử tìm pattern của riêng user: khoảng rep nào tăng 1RM tốt hơn, thời gian nghỉ nào cho khối lượng cao hơn, tần suất nào hiệu quả
+- **Chỉ hiện khi đủ dữ liệu** (ví dụ ≥ 8 buổi có bài đó) và nói rõ độ tin cậy
+- Tính bằng thống kê trên DB; AI chỉ dùng để diễn giải
+
+### AC-19: Ảnh tiến độ (hoàn thiện feature 10)
+- Chụp ảnh theo ngày, so sánh 2 mốc cạnh nhau
+- Object storage (Supabase Storage / Vercel Blob), **ảnh riêng tư**
+
+### AC-20: Giấc ngủ & hồi phục (feature 20)
+- Ghi giờ ngủ + chất lượng (tự nhập, vì không đọc được từ đồng hồ — xem ràng buộc)
+- Gợi ý hồi phục theo nhóm cơ đã tập (ví dụ chân tập hôm qua → hôm nay nên nhẹ)
+
+---
 
 ## Stack
 
-| Layer | Giai đoạn 1 | Giai đoạn 2 |
+| Layer | Hiện tại | Khi deploy |
 |---|---|---|
-| Frontend | Next.js 15 App Router + TS | giữ nguyên |
-| Styling | TailwindCSS + shadcn/ui + **VizHIS tokens** | giữ nguyên |
+| Frontend | **Next.js 16** App Router + TS (Cache Components) | giữ nguyên |
+| Styling | **Tailwind v4** (`@theme` trong `globals.css`) + VizHIS tokens | giữ nguyên |
 | Font | Poppins (next/font) | giữ nguyên |
-| DB | PostgreSQL 16 (Docker) | Supabase / Vercel Postgres |
-| ORM | Prisma | giữ nguyên |
+| DB | **PostgreSQL 19 native, port 8080** (không Docker — máy không có WSL) | **Supabase** |
+| ORM | **Prisma 6** (ghim — bản `latest` là 8.x RC) | giữ nguyên |
+| Build | **webpack + `@next/swc-wasm-nodejs`** (Smart App Control chặn SWC native) | Vercel dùng SWC bình thường |
 | Image CDN | jsdelivr | giữ nguyên |
 | Body picker | `react-body-highlighter` | giữ nguyên |
-| Timer sound | Web Audio + `/public/beep.mp3` | giữ nguyên |
-| Auth | Hardcode `default-user` | NextAuth / Supabase Auth |
+| Timer sound | Web Audio (tự sinh, không cần file mp3) | giữ nguyên |
+| Biểu đồ | SVG tự vẽ (`components/charts/`) | giữ nguyên |
+| **Auth** | **`CURRENT_USER_ID = "default-user"`** | **AC-10 — chưa chốt** |
+| **Object storage** | — | Supabase Storage / Vercel Blob (AC-16, AC-19) |
+| **AI** | — | Claude API, mặc định `claude-sonnet-5-5` (vision + text), `claude-haiku-5-5` cho việc nhẹ |
+| **Push** | — | Web Push (VAPID) + service worker |
 | Deploy | — | Vercel |
 
-## Setup
+Setup môi trường, lệnh chạy, và các lỗi riêng của Windows: xem **`CLAUDE.md`**.
 
-### Postgres local
-```bash
-docker run --name gym-db \
-  -e POSTGRES_PASSWORD=gym123 \
-  -e POSTGRES_DB=gym_tracker \
-  -p 5432:5432 \
-  -d postgres:16
-```
+---
 
-### Bootstrap
-```bash
-npx create-next-app@latest gym-tracker --typescript --tailwind --app
-cd gym-tracker
-npm install prisma @prisma/client
-npm install -D tsx
-npx prisma init
-```
+## Roadmap
 
-`.env.local`:
-```
-DATABASE_URL="postgresql://postgres:gym123@localhost:5432/gym_tracker?schema=public"
-```
+**Đã xong**
 
-`package.json`:
-```json
-"prisma": { "seed": "tsx prisma/seed.ts && tsx prisma/seed-templates.ts" }
-```
+| # | Việc |
+|---|---|
+| 1–2 | Setup DB, seed library + templates, design system |
+| 3–4 | Thư viện bài tập + body picker |
+| 5–6 | Onboarding + browse templates |
+| 7–8 | Plan CRUD + Home |
+| 9–10 | Logger strength + rest timer, logger cardio |
+| 11 | Lịch sử + xem lại buổi tập (lịch theo tháng) |
+| 12 | Chỉ số cơ thể + ước tính calo |
+| 13 | Progress dashboard (volume, 1RM, PR) |
 
-Copy `schema.prisma` + `seed.ts` + `seed-templates.ts` vào `prisma/`, rồi:
-```bash
-npx prisma migrate dev --name init
-npx prisma db seed
-npx prisma studio
-```
+**Release 1 — còn lại**
 
-**Apply design system:** copy đoạn CSS variables + tailwind.config từ `design-system.md` vào `app/globals.css` và `tailwind.config.ts`.
+| # | Việc | AC | Ước tính |
+|---|---|---|---|
+| 14 | **Đăng nhập + chuyển dữ liệu** | AC-10 | 2 buổi |
+| 15 | PWA + polish iPhone | AC-11 | 1 buổi |
+| 16 | **Deploy Vercel + Supabase** | — | 0.5 buổi |
+| 17 | Ghi chú set + buổi tập | AC-14 | 0.5 buổi |
+| 18 | Mục tiêu | AC-13 | 1 buổi |
+| 19 | Nhắc nhở + push | AC-12 | 1.5 buổi |
+| 20 | Nhật ký dinh dưỡng | AC-15 | 2 buổi |
+| 21 | Chụp ảnh món ăn → AI calo | AC-16 | 1.5 buổi |
+| 22 | AI Coach (UC01 + UC02) | AC-17 | 2 buổi |
+| 23 | AI Gym DNA | AC-18 | 2 buổi |
+| 24 | Ảnh tiến độ | AC-19 | 1 buổi |
+| 25 | Giấc ngủ & hồi phục | AC-20 | 1 buổi |
+| 26 | (Tuỳ chọn) Dịch hướng dẫn bài tập sang tiếng Việt | — | 1 buổi |
 
-## Roadmap build
+> Thứ tự quan trọng: **14 → 15 → 16** trước (có login mới deploy được, có PWA mới push được), sau đó các mục còn lại theo nhu cầu. 21 phụ thuộc 20; 22–23 nên làm sau khi đã có vài tuần dữ liệu thật.
 
-1. **Setup DB + seed exercise library + templates** — 1 buổi
-2. **Apply design system (Poppins + VizHIS tokens)** — 0.5 buổi
-3. **Exercise library UI (AC-3)** — 1.5 buổi
-4. **Body picker (AC-4)** — 1 buổi
-5. **Onboarding wizard + suggest plan (AC-0)** — 1.5 buổi
-6. **Templates browse (AC-0b)** — 0.5 buổi
-7. **Workout plan CRUD** — 1.5 buổi
-8. **Home screen (AC-1)** — 0.5 buổi
-9. **Strength logger + rest timer (AC-6)** — 2.5 buổi
-10. **Cardio logger (AC-7)** — 1.5 buổi
-11. **History + stats (AC-8)** — 1 buổi
-12. **Body metrics + calories** — 1 buổi
-13. **Progress dashboard** — 2 buổi
-14. **Polish mobile iPhone** — 1 buổi
-15. **Deploy Vercel + cloud Postgres** — 0.5 buổi
-16. (Optional) Dịch VI instructions — 1 buổi
+**Release 2** — nhóm luyện tập (21–26) + social sharing (15) + cân nhắc lại 14 & 16.
 
-## Helper: clone template → plan
+---
 
-```ts
-// server-actions/plan.ts
-export async function clonePlanFromTemplate(templateSlug: string, userId: string) {
-  const template = await prisma.workoutPlanTemplate.findUnique({
-    where: { slug: templateSlug },
-    include: { days: { include: { exercises: true } } },
-  });
-  if (!template) throw new Error('Template not found');
+## Ràng buộc kỹ thuật đã xác minh
 
-  await prisma.workoutPlan.updateMany({
-    where: { userId, active: true },
-    data: { active: false },
-  });
+**Feature 14 — không đọc được dữ liệu sức khỏe bằng web app thuần**
+- **Apple Health:** HealthKit chỉ truy cập được từ **app native iOS**, không có API web hay API server. Muốn lấy dữ liệu phải có một app iOS nhỏ làm cầu nối.
+- **Google Fit:** REST API đã khóa đăng ký mới từ 05/2024, đang bị khai tử và **không có API thay thế dạng REST**. Bản thay thế (Health Connect) chỉ chạy trên Android native.
+- → Nếu sau này vẫn muốn: chỉ nên nối **Strava / Garmin** (có API web công khai, đủ cho chạy bộ / đạp xe), hoặc dùng dịch vụ trung gian trả phí (Terra, Rook, Vital).
+- Vì vậy **AC-20 cho nhập giờ ngủ bằng tay**, không chờ đồng hồ.
 
-  const today = new Date();
-  const monday = new Date(today);
-  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+**Push notification trên iPhone**
+- Web Push chỉ chạy khi app đã được **"Thêm vào màn hình chính"** (iOS 16.4+). Người dùng không cài thì không nhận được thông báo.
+- Rest timer hiện cũng chịu giới hạn này: iPhone khóa màn hình thì JavaScript dừng, nên tiếng bíp không kêu. Đã bù bằng Wake Lock giữ màn hình sáng.
 
-  return prisma.workoutPlan.create({
-    data: {
-      userId,
-      name: template.nameVi ?? template.name,
-      weekStart: monday,
-      active: true,
-      fromTemplateId: template.slug,
-      planDays: {
-        create: template.days.map(d => ({
-          dayOfWeek: d.dayOfWeek,
-          muscleGroups: d.muscleGroups,
-          restDay: d.restDay,
-          label: d.label,
-          exercises: {
-            create: d.exercises.map(ex => ({
-              libraryId: ex.libraryId,
-              orderIdx: ex.orderIdx,
-              targetSets: ex.targetSets,
-              targetReps: ex.targetReps,
-              targetRestSec: ex.targetRestSec,
-              targetDurationSec: ex.targetDurationSec,
-              targetDistanceM: ex.targetDistanceM,
-              notes: ex.notes,
-            })),
-          },
-        })),
-      },
-    },
-  });
-}
-```
+**Chi phí AI (17, 18, 19)**
+- Gọi Claude API tính tiền theo lượt. Cần giới hạn số lần gọi mỗi ngày cho mỗi user và cache kết quả (Gym DNA không cần tính lại mỗi lần mở trang).
+- API key chỉ để ở server, không bao giờ gửi xuống client.
 
-## Helper: pace calculation
-```ts
-export function paceSecPerKm(durationSec: number, distanceM: number): number {
-  if (!distanceM) return 0;
-  return Math.round(durationSec / (distanceM / 1000));
-}
-export function formatPace(secPerKm: number): string {
-  const m = Math.floor(secPerKm / 60);
-  const s = secPerKm % 60;
-  return `${m}:${String(s).padStart(2, '0')}/km`;
-}
-```
+---
 
 ## Lưu ý responsive iPhone
-- Viewport iPhone 13 (390x844) / 15 (393x852)
-- Tailwind mobile-first, `inputMode="decimal"`, tap target ≥ 44px
+
+- Viewport iPhone 13 (390×844) / 15 (393×852)
+- Tap target ≥ 44px (`min-h-11`), ô nhập chữ 16px để iOS không tự phóng to
+- Không dùng hàng chip kéo ngang để lọc — dùng lưới chip / bottom sheet / `<select>`
 - Rest timer: Wake Lock API giữ màn hình sáng
-- `next.config.js`:
-  ```ts
-  images: { remotePatterns: [
-    { protocol: 'https', hostname: 'cdn.jsdelivr.net' },
-    { protocol: 'https', hostname: 'img.youtube.com' },
-  ] }
-  ```
+- `next.config.ts` — `images.remotePatterns`: `cdn.jsdelivr.net`, `img.youtube.com` (thêm domain storage khi làm AC-16 / AC-19)
