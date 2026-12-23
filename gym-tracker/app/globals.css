@@ -39,7 +39,7 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-poppins), system-ui, sans-serif;
+  --font-sans: var(--font-app), system-ui, sans-serif;
 
   /* Primary — bg-primary = #2771e7 */
   --color-primary: var(--primary-500);
