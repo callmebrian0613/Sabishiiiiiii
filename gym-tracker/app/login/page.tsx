@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { SignInGoogle } from "@/components/auth/sign-in-google";
+import { EmailPasswordForm } from "@/components/auth/email-password-form";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 
@@ -44,14 +44,18 @@ async function SignIn({ searchParams }: { searchParams: SearchParams }) {
     );
   }
 
-  // Đã đăng nhập rồi thì không cần ở lại trang này
+  // Đã đăng nhập rồi thì không cần ở lại trang này.
+  // Nếu không gọi được Supabase thì vẫn hiện form — người dùng còn thấy được chỗ để thử lại.
   const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  if (data?.claims) redirect("/");
+  const claims = await supabase.auth
+    .getClaims()
+    .then((r) => r.data?.claims)
+    .catch(() => null);
+  if (claims) redirect("/");
 
   const raw = (await searchParams).next;
   const next = Array.isArray(raw) ? raw[0] : raw;
   const safeNext = next?.startsWith("/") && !next.startsWith("//") ? next : undefined;
 
-  return <SignInGoogle next={safeNext} />;
+  return <EmailPasswordForm next={safeNext} />;
 }

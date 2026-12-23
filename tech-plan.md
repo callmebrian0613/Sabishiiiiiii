@@ -141,7 +141,8 @@ Bài `force = STATIC` (plank, side bridge…) tuy là STRENGTH nhưng logger dù
 - Chặn mọi trang khi chưa đăng nhập (Next 16: `proxy.ts`)
 - ✅ **Bước 1 xong** — `CURRENT_USER_ID` đã thay bằng `getCurrentUserId()` (24 chỗ / 15 file); `User` đã có `email` + `avatarUrl`
 - User mới → vào thẳng onboarding
-- **Đã chốt: Supabase Auth, đăng nhập bằng Google.** `User.id` của app = id tài khoản Supabase; `User` hiện tại giữ làm bảng hồ sơ
+- **Đã chốt: Supabase Auth, đăng nhập bằng email + mật khẩu** (tắt "Confirm email" trong Supabase). Google OAuth bỏ vì phải qua Google Cloud Console; magic link bỏ vì email có sẵn của Supabase chỉ gửi 2 mail/giờ và **chỉ gửi tới thành viên trong tổ chức Supabase** → người nhà không nhận được. Thêm Google sau chỉ là bật thêm provider + 1 nút, phần còn lại không đổi.
+- **Chưa có chức năng quên mật khẩu** (cần nối SMTP riêng); người quản trị đặt lại hộ trong Supabase Dashboard. `User.id` của app = id tài khoản Supabase; `User` hiện tại giữ làm bảng hồ sơ
 - **Lúc dev, DB vẫn ở máy (port 8080); chỉ Auth dùng Supabase cloud.** Mỗi trang chạy nhiều truy vấn, để DB trên cloud thì dev bị ì và phải có mạng. Supabase Auth bắt buộc ở cloud vì bản local cần Docker. Khi deploy mới đổi `DATABASE_URL` sang Supabase rồi chạy `migrate deploy`
 - **Không cần script chuyển dữ liệu**: DB đang trống (0 plan, 0 buổi tập) nên đăng nhập lần đầu là tạo tài khoản mới. Dọn nốt dòng `default-user` thừa sau đó
 

@@ -3,8 +3,11 @@ import { ensureUserRecord } from "@/app/actions/auth";
 import { createClient } from "@/lib/supabase/server";
 
 /**
- * Google chuyển hướng về đây kèm `code` (luồng PKCE).
- * Đổi code lấy phiên, tạo bản ghi User, rồi đưa người dùng về trang họ định vào.
+ * Điểm quay về cho các cách đăng nhập qua bên thứ ba (OAuth/PKCE).
+ *
+ * Hiện app dùng email + mật khẩu nên route này CHƯA được gọi tới.
+ * Giữ lại vì nó là hạ tầng chung: bật Google (hoặc provider khác) trong Supabase
+ * là dùng được ngay, không phải viết lại.
  */
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);

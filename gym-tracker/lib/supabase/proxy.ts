@@ -32,8 +32,12 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  const { data } = await supabase.auth.getClaims();
-  const claims = data?.claims;
+  // Không gọi được Supabase (mạng lỗi / dịch vụ gián đoạn) → coi như chưa đăng nhập.
+  // Hỏng theo hướng ĐÓNG: thà bắt đăng nhập lại còn hơn cho vào khi không xác minh được phiên.
+  const claims = await supabase.auth
+    .getClaims()
+    .then((r) => r.data?.claims)
+    .catch(() => null);
 
   if (!claims) {
     const path = request.nextUrl.pathname;
