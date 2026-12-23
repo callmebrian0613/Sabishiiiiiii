@@ -5,6 +5,7 @@ import { useEffect, useState, useTransition } from "react";
 import { finishSession, recordRest } from "@/app/actions/session";
 import { ExerciseLogCard } from "@/components/session/exercise-log-card";
 import { RestTimer, type RestTimerState } from "@/components/session/rest-timer";
+import { SessionNote } from "@/components/session/session-note";
 import { useWakeLock } from "@/lib/client/use-wake-lock";
 
 export type LoggedSet = {
@@ -14,6 +15,7 @@ export type LoggedSet = {
   reps: number | null;
   rpe: number | null;
   durationSec: number | null;
+  notes: string | null;
   // cardio
   distanceM: number | null;
   avgHeartRate: number | null;
@@ -77,11 +79,13 @@ export function SessionLogger({
   sessionId,
   startedAt,
   title,
+  note,
   exercises,
 }: {
   sessionId: string;
   startedAt: number;
   title: string;
+  note: string | null;
   exercises: LoggerExercise[];
 }) {
   const [timer, setTimerState] = useState<RestTimerState | null>(null);
@@ -167,6 +171,8 @@ export function SessionLogger({
           />
         ))}
       </ol>
+
+      <SessionNote sessionId={sessionId} note={note} />
 
       <div className="space-y-2 pb-4 pt-2">
         {confirmFinish && logged > 0 && remaining > 0 && (

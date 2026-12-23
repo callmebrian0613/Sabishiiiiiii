@@ -154,6 +154,26 @@ export async function recordRest(setId: string, seconds: number) {
 }
 
 /** Xóa 1 set (nhập nhầm) và đánh số lại các set cùng bài. */
+const MAX_SET_NOTE = 300;
+const MAX_SESSION_NOTE = 1000;
+
+/** Ghi chú cho 1 set — thêm sau khi đã ghi set (vd "khuỷu tay hơi đau", "lần sau tăng 2.5kg"). */
+export async function updateSetNote(setId: string, notes: string) {
+  const set = await ownedSet(setId);
+  if (set.session.endedAt) throw new Error("Buổi tập đã kết thúc");
+  const text = String(notes ?? "").trim().slice(0, MAX_SET_NOTE);
+  await prisma.sessionSet.update({ where: { id: set.id }, data: { notes: text || null } });
+  refresh(set.sessionId);
+}
+
+/** Ghi chú cho cả buổi tập. Sửa được cả khi buổi đã kết thúc — thường viết lại sau lúc xem lại. */
+export async function updateSessionNote(sessionId: string, notes: string) {
+  const session = await ownedSession(sessionId);
+  const text = String(notes ?? "").trim().slice(0, MAX_SESSION_NOTE);
+  await prisma.workoutSession.update({ where: { id: session.id }, data: { notes: text || null } });
+  refresh(session.id);
+}
+
 export async function deleteSet(setId: string) {
   const set = await ownedSet(setId);
   if (set.session.endedAt) throw new Error("Buổi tập đã kết thúc");

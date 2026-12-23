@@ -6,6 +6,7 @@ import { Chip } from "@/components/chip";
 import { SessionLogger, type LoggerExercise } from "@/components/session/session-logger";
 import { BackButton } from "@/components/back-button";
 import { DeleteSessionButton } from "@/components/session/delete-session-button";
+import { SessionNote } from "@/components/session/session-note";
 import { formatCardio, formatDuration, formatPace } from "@/lib/format";
 import { formatMinutes, formatVolume, sessionStats } from "@/lib/session-stats";
 import { WEEKDAY_FULL, displayName } from "@/lib/labels";
@@ -131,6 +132,7 @@ async function SessionView({ params }: { params: Params }) {
           weightKg: s.weightKg,
           reps: s.reps,
           rpe: s.rpe,
+          notes: s.notes,
           durationSec: s.durationSec,
           distanceM: s.distanceM,
           avgHeartRate: s.avgHeartRate,
@@ -148,6 +150,7 @@ async function SessionView({ params }: { params: Params }) {
       sessionId={session.id}
       startedAt={(session.startedAt ?? session.createdAt).getTime()}
       title={title}
+      note={session.notes}
       exercises={exercises}
     />
   );
@@ -163,13 +166,21 @@ type ReplaySet = {
   reps: number | null;
   rpe: number | null;
   durationSec: number | null;
+  notes: string | null;
   distanceM: number | null;
   avgHeartRate: number | null;
   caloriesBurned: number | null;
   restSec: number | null;
 };
 
-type ReplaySession = { id: string; startedAt: Date | null; createdAt: Date; endedAt: Date | null; sets: ReplaySet[] };
+type ReplaySession = {
+  id: string;
+  startedAt: Date | null;
+  createdAt: Date;
+  endedAt: Date | null;
+  notes: string | null;
+  sets: ReplaySet[];
+};
 
 const hhmm = (d: Date) => d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
 
@@ -218,6 +229,8 @@ function Summary({
         )}
       </dl>
 
+      <SessionNote sessionId={session.id} note={session.notes} />
+
       <ol className="space-y-3">
         {done.map(({ lib }) => {
           const sets = session.sets.filter((s) => s.libraryId === lib.id).sort((a, b) => a.setNumber - b.setNumber);
@@ -262,6 +275,17 @@ function Summary({
                         </td>
                       </tr>
                     ))}
+                    {sets.some((s) => s.notes) &&
+                      sets
+                        .filter((s) => s.notes)
+                        .map((s) => (
+                          <tr key={`note-${s.setNumber}`}>
+                            <td className="pb-2 text-center align-top text-[11px] text-gray-500">{s.setNumber}</td>
+                            <td colSpan={3} className="pb-2 pr-4 text-[13px] leading-relaxed text-gray-700">
+                              📝 {s.notes}
+                            </td>
+                          </tr>
+                        ))}
                   </tbody>
                 </table>
               )}

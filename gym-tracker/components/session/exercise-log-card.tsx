@@ -2,11 +2,11 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, useTransition } from "react";
-import { deleteSet, logSet } from "@/app/actions/session";
+import { useId, useState, useTransition } from "react";
+import { deleteSet, logSet, updateSetNote } from "@/app/actions/session";
 import { Chip } from "@/components/chip";
 import { CardioForm } from "@/components/session/cardio-form";
-import type { LoggerExercise, PreviousSet } from "@/components/session/session-logger";
+import type { LoggedSet, LoggerExercise, PreviousSet } from "@/components/session/session-logger";
 import { unlockAudio } from "@/lib/client/alerts";
 import { formatCardio, formatTarget } from "@/lib/format";
 
@@ -207,7 +207,7 @@ function SetTable({
                 <button
                   type="button"
                   onClick={() => setConfirmDel(confirming ? null : s.id)}
-                  aria-label={`Set ${n}: ${fmtShort(s)}${s.rpe ? `, RPE ${s.rpe}` : ""}. Chạm để xóa`}
+                  aria-label={`Set ${n}: ${fmtShort(s)}${s.rpe ? `, RPE ${s.rpe}` : ""}${s.notes ? `, ghi chú: ${s.notes}` : ""}. Chạm để ghi chú hoặc xóa`}
                   className={`${ROW} min-h-11 w-full rounded-md bg-success-bg text-left`}
                 >
                   <span className="text-center text-sm font-semibold text-success">{n}</span>
@@ -226,25 +226,18 @@ function SetTable({
                     </span>
                   </span>
                 </button>
+                {/* Có ghi chú thì hiện luôn, không bắt chạm mới thấy */}
+                {s.notes && !confirming && (
+                  <p className="truncate px-2 py-1 text-xs text-gray-600">📝 {s.notes}</p>
+                )}
                 {confirming && (
-                  <div className="flex items-center justify-end gap-2 px-1 py-1">
-                    {s.rpe != null && <span className="mr-auto text-xs text-gray-500">RPE {s.rpe}</span>}
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDel(null)}
-                      className="min-h-11 rounded-md px-3 text-sm font-medium text-gray-700"
-                    >
-                      Giữ lại
-                    </button>
-                    <button
-                      type="button"
-                      disabled={pending}
-                      onClick={() => startTransition(() => deleteSet(s.id))}
-                      className="min-h-11 rounded-md bg-danger px-3 text-sm font-medium text-white"
-                    >
-                      Xóa set {n}
-                    </button>
-                  </div>
+                  <SetPanel
+                    set={s}
+                    n={n}
+                    deleting={pending}
+                    onDelete={() => startTransition(() => deleteSet(s.id))}
+                    onClose={() => setConfirmDel(null)}
+                  />
                 )}
               </li>
             );
@@ -347,6 +340,72 @@ function SetTable({
           + Thêm set {currentNo}
         </button>
       )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+/** Bảng hiện ra khi chạm vào một set đã ghi: xem RPE, viết ghi chú, hoặc xoá set. */
+function SetPanel({
+  set,
+  n,
+  deleting,
+  onDelete,
+  onClose,
+}: {
+  set: LoggedSet;
+  n: number;
+  deleting: boolean;
+  onDelete: () => void;
+  onClose: () => void;
+}) {
+  const [note, setNote] = useState(set.notes ?? "");
+  const [saving, startSave] = useTransition();
+  const id = useId();
+
+  function done() {
+    const value = note.trim();
+    if (value === (set.notes ?? "")) return onClose();
+    startSave(async () => {
+      await updateSetNote(set.id, value);
+      onClose();
+    });
+  }
+
+  return (
+    <div className="space-y-2 rounded-md bg-gray-50 p-2">
+      {set.rpe != null && <p className="text-xs text-gray-500">RPE {set.rpe}</p>}
+      <label htmlFor={id} className="sr-only">
+        Ghi chú cho set {n}
+      </label>
+      <textarea
+        id={id}
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        rows={2}
+        maxLength={300}
+        placeholder="Ghi chú cho set này (tùy chọn)"
+        className="w-full rounded-md border border-gray-200 bg-white px-2 py-1.5 text-base text-gray-900 focus:border-primary-400 focus:outline-none"
+      />
+      <div className="flex gap-2">
+        <button
+          type="button"
+          disabled={deleting || saving}
+          onClick={onDelete}
+          className="min-h-11 rounded-md border border-gray-200 bg-white px-3 text-sm font-medium text-danger disabled:opacity-60"
+        >
+          Xóa set {n}
+        </button>
+        <button
+          type="button"
+          disabled={saving}
+          onClick={done}
+          className="min-h-11 flex-1 rounded-md bg-primary text-sm font-medium text-white disabled:bg-primary-200"
+        >
+          {saving ? "Đang lưu…" : "Xong"}
+        </button>
+      </div>
     </div>
   );
 }
