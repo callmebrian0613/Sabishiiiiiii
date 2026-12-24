@@ -3,7 +3,7 @@ For unfamiliar or complex features, research existing open-source projects on Gi
 # Sabishiiiiiii
 
 Repo cá nhân. Project chính: **`gym-tracker/`** — webapp theo dõi tập gym, mobile-first cho iPhone.
-Tài liệu gốc: `tech-plan.md` (tính năng, AC, roadmap 16 bước), `design-system.md` (VizHIS tokens).
+Tài liệu gốc: `tech-plan.md` (26 tính năng, AC-0…AC-20, roadmap + trạng thái từng bước), `design-system.md` (VizHIS tokens).
 Trả lời người dùng bằng **tiếng Việt**.
 
 ## Lệnh (chạy trong `gym-tracker/`)
@@ -17,8 +17,8 @@ npm run db:migrate     # prisma migrate dev
 npm run db:seed        # exercise library (free-exercise-db) + 5 plan templates
 npm run seed:foods     # 81 món Việt (số liệu ƯỚC TÍNH); không ghi đè món đã có
 npm run db:studio
-npm run seed:demo -- --from 2026-12-01 --to 2026-12-15 [--with-body --start-weight 67]
-npm run seed:demo -- --clear                                   # xóa buổi tập demo (notes = "demo-data")
+npm run seed:demo -- --from 2026-12-01 --to 2026-12-15 [--email a@b.c --with-body --start-weight 67]
+npm run seed:demo -- --clear                                   # xóa buổi tập demo (WorkoutSession.isDemo = true)
 npm run seed:demo -- --clear-body --from YYYY-MM-DD --to YYYY-MM-DD   # xóa MỌI chỉ số cơ thể trong khoảng — kể cả dữ liệu thật
 ```
 
@@ -46,12 +46,17 @@ npm run seed:demo -- --clear-body --from YYYY-MM-DD --to YYYY-MM-DD   # xóa M�
   query DB không phụ thuộc request thì gọi `await connection()` trước.
 - Client component dùng `usePathname`/`useSearchParams` phải nằm trong `<Suspense>`.
 - `params`, `searchParams` là Promise.
-- Server Actions: `app/actions/*.ts`. Luôn kiểm tra quyền sở hữu (`CURRENT_USER_ID`) và validate input (thông báo lỗi tiếng Việt).
+- Server Actions: `app/actions/*.ts`. Luôn kiểm tra quyền sở hữu (`await getCurrentUserId()`) và validate input
+  (helper dùng chung ở `lib/form.ts`; thông báo lỗi tiếng Việt).
   Form dùng `useActionState`; cập nhật state sau khi lưu trong wrapper của action, **không** `setState` trong `useEffect` (lint chặn).
 
 ## Dữ liệu
 
-- Chưa có auth: mọi thứ gắn `CURRENT_USER_ID = "default-user"` (`lib/user.ts`).
+- **Đã có auth (AC-10).** Mọi query gắn `await getCurrentUserId()` (`lib/user.ts`) — lấy `sub` từ phiên Supabase.
+  Hằng `CURRENT_USER_ID` cũ đã bị xóa; đừng dùng lại.
+  Chưa cấu hình Supabase (lúc dev) thì trả về `DEFAULT_USER_ID = "default-user"`, nhưng **ném lỗi nếu NODE_ENV = production**
+  để không deploy nhầm một app ai vào cũng xem dữ liệu người khác.
+  Hàm này gọi `await connection()` đầu tiên → dữ liệu người dùng không bao giờ bị prerender.
 - Cột `@db.Date`: dựng ngày bằng `Date.UTC(y, m, d)` từ ngày local (`todayDateOnly`, `mondayOfThisWeek` trong `lib/plan.ts`) —
   `new Date()` lúc 0h giờ VN sẽ bị lưu thành ngày hôm trước.
 - `dayOfWeek`: 1 = Thứ 2 … 7 = Chủ nhật (JS `getDay()` 0 = CN).
@@ -65,6 +70,10 @@ npm run seed:demo -- --clear-body --from YYYY-MM-DD --to YYYY-MM-DD   # xóa M�
 ## UI
 
 - Token VizHIS trong `app/globals.css` (`@theme`, Tailwind v4 — không có `tailwind.config.ts`). Không hardcode hex.
+- **Font phải có subset `vietnamese`.** App dùng Be Vietnam Pro (`app/layout.tsx`, biến `--font-app`).
+  Poppins của VizHIS **không có** bộ ký tự tiếng Việt (chỉ devanagari/latin/latin-ext) → chữ có dấu rơi sang
+  font hệ thống, lẫn hai font giữa từ. Đổi font thì kiểm tra `subsets` trong
+  `node_modules/next/dist/compiled/@next/font/dist/google/index.d.ts` trước.
 - Mobile-first: tap target ≥ 44px (`min-h-11`), ô nhập chữ 16px (iOS không zoom), label luôn phía trên ô nhập, tối đa `rounded-lg` (bottom sheet được `rounded-t-xl`).
 - Không dùng hàng chip phải kéo ngang để lọc — dùng lưới chip, bottom sheet hoặc `<select>`.
 - Biểu đồ: SVG tự vẽ (`components/charts/`), theo skill `dataviz` (1 chuỗi = 1 màu primary, tooltip + phím ←→, có bảng dữ liệu).
