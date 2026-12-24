@@ -16,7 +16,8 @@
     "db:deploy": "prisma migrate deploy",
     "prod:migrate": "node scripts/with-env.mjs .env.supabase npm run db:deploy",
     "prod:seed": "node scripts/with-env.mjs .env.supabase npm run seed",
-    "prod:seed:foods": "node scripts/with-env.mjs .env.supabase npm run seed:foods"
+    "prod:seed:foods": "node scripts/with-env.mjs .env.supabase npm run seed:foods",
+    "check:env": "node scripts/check-supabase-env.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

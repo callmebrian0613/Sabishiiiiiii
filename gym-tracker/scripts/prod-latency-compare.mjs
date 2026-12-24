@@ -41,29 +41,35 @@ async function queryRtt(url, runs = 5) {
   }
 }
 
-const pooled = process.env.DATABASE_URL;
-const direct = process.env.DIRECT_URL;
-if (!pooled || !direct) {
-  console.error("Cần DATABASE_URL và DIRECT_URL. Chạy qua scripts/with-env.mjs .env.supabase");
+// Dựng URL theo CỔNG, không tin vào tên biến: DATABASE_URL có thể đã được đổi
+// sang session pooler, và khi đó dòng "transaction pooler" sẽ đo nhầm mà không
+// ai nhận ra. Lỗi này đã xảy ra hai lần.
+const base = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
+if (!base) {
+  console.error("Cần DIRECT_URL hoặc DATABASE_URL. Chạy qua scripts/with-env.mjs .env.supabase");
   process.exit(1);
 }
+const withPort = (port, search = "") => {
+  const u = new URL(base);
+  u.port = String(port);
+  u.search = search;
+  return u.toString();
+};
 
-const u = new URL(pooled);
-const d = new URL(direct);
+const host = new URL(base).hostname;
+const region = host.match(/aws-\d+-([a-z0-9-]+)\.pooler/)?.[1] ?? "(không rõ)";
+console.log(`Host: ${host}`);
+console.log(`Vùng: ${region}\n`);
 
-console.log(`Host: ${u.hostname}\n`);
-
-const net6543 = await tcpRtt(u.hostname, Number(u.port));
-console.log(`Bắt tay TCP cổng ${u.port} (mạng thuần)   ${net6543.toFixed(0).padStart(5)} ms`);
-const net5432 = await tcpRtt(d.hostname, Number(d.port));
-console.log(`Bắt tay TCP cổng ${d.port} (mạng thuần)   ${net5432.toFixed(0).padStart(5)} ms`);
+const net = await tcpRtt(host, 5432);
+console.log(`Bắt tay TCP (mạng thuần, không qua Postgres) ${net.toFixed(0).padStart(5)} ms`);
 
 console.log();
-const q6543 = await queryRtt(pooled);
-console.log(`SELECT 1 qua transaction pooler (6543) ${q6543.toFixed(0).padStart(5)} ms`);
-const q5432 = await queryRtt(direct);
-console.log(`SELECT 1 qua session pooler (5432)     ${q5432.toFixed(0).padStart(5)} ms`);
+const q5432 = await queryRtt(withPort(5432));
+console.log(`SELECT 1 qua session pooler 5432             ${q5432.toFixed(0).padStart(5)} ms`);
+const q6543 = await queryRtt(withPort(6543, "?pgbouncer=true"));
+console.log(`SELECT 1 qua transaction pooler 6543         ${q6543.toFixed(0).padStart(5)} ms`);
 
 console.log(`
-Mạng thuần tới Ireland: ~${net6543.toFixed(0)} ms.
-Phần pooler cộng thêm:  transaction ${(q6543 - net6543).toFixed(0)} ms, session ${(q5432 - net5432).toFixed(0)} ms.`);
+Mạng thuần tới ${region}: ~${net.toFixed(0)} ms.
+Pooler cộng thêm: session ${(q5432 - net).toFixed(0)} ms, transaction ${(q6543 - net).toFixed(0)} ms.`);
