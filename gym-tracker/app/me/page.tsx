@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { TrendChart } from "@/components/charts/trend-chart";
+import { MissingInfo } from "@/components/me/missing-info";
 import type { DayEnergyHint, DayEntry } from "@/components/me/body-forms";
 import { LogSheet } from "@/components/me/log-sheet";
 import { dayEnergy, GOAL_ADJUST, missingForBmr, type DayEnergy } from "@/lib/energy";
@@ -290,18 +291,7 @@ async function Me({ searchParams }: { searchParams: SearchParams }) {
             )}
           </>
         ) : (
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-[13px] text-gray-700">
-              Thêm <b>{missing.join(", ")}</b> để app gợi ý nên ăn bao nhiêu mỗi ngày.
-            </p>
-            <Link
-              href={missing.length === 1 && missing[0] === "cân nặng" ? `/me?log=${today}` : "/me/profile"}
-              scroll={false}
-              className="inline-flex min-h-11 shrink-0 items-center rounded-md bg-primary px-3 text-sm font-medium text-white"
-            >
-              {missing.length === 1 && missing[0] === "cân nặng" ? "Ghi cân" : "Điền hồ sơ"}
-            </Link>
-          </div>
+          <MissingInfo missing={missing} today={today} />
         )}
       </section>
 

@@ -9,8 +9,9 @@ import { PhotoEstimate } from "@/components/nutrition/photo-estimate";
 import { QuickAddForm } from "@/components/nutrition/quick-add-form";
 import { Sheet } from "@/components/nutrition/sheet";
 import { WaterCard } from "@/components/nutrition/water-card";
+import { MissingInfo } from "@/components/me/missing-info";
 import { isAiConfigured } from "@/lib/ai/food-vision";
-import { dayEnergy, GOAL_ADJUST } from "@/lib/energy";
+import { dayEnergy, GOAL_ADJUST, missingForBmr } from "@/lib/energy";
 import {
   bySlot,
   getDayFoods,
@@ -94,6 +95,8 @@ async function Nutrition({ searchParams }: { searchParams: SearchParams }) {
   const burn = est ? est.base + (cal?.caloriesOut ?? est.workout) : null;
   const target = burn == null ? null : Math.round((burn + (user.goal ? GOAL_ADJUST[user.goal].kcal : 0)) / 10) * 10;
   const pTarget = proteinTarget(weightKg);
+  // Thiếu đúng cái gì — để không bảo người đã điền hồ sơ đi điền lại
+  const missing = missingForBmr(user, weightKg);
 
   const left = target == null ? null : target - eaten.kcal;
   const pct = target == null ? 0 : Math.min(100, Math.round((eaten.kcal / target) * 100));
@@ -169,13 +172,7 @@ async function Nutrition({ searchParams }: { searchParams: SearchParams }) {
             </p>
           </>
         ) : (
-          <p className="text-[13px] text-gray-600">
-            Chưa đủ thông tin để ước tính mục tiêu.{" "}
-            <Link href="/me/profile" className="font-medium text-primary">
-              Điền hồ sơ
-            </Link>{" "}
-            (giới tính, năm sinh, chiều cao) và ghi cân nặng.
-          </p>
+          <MissingInfo missing={missing} today={today} />
         )}
 
         {/* Ba chất chính */}
