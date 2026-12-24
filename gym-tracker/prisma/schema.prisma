@@ -9,7 +9,13 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+  /// Kết nối app dùng: trên Vercel là transaction pooler của Supabase (cổng 6543, ?pgbouncer=true).
+  /// Serverless mở/đóng kết nối liên tục — không qua pooler là cạn kết nối Postgres.
   url      = env("DATABASE_URL")
+  /// Kết nối trực tiếp (cổng 5432), CHỈ dùng cho `prisma migrate` và `prisma db push`.
+  /// Migration không chạy được qua transaction pooler vì pooler tắt prepared statements.
+  /// Chạy local với Postgres trên máy thì đặt bằng đúng DATABASE_URL.
+  directUrl = env("DIRECT_URL")
 }
 
 // =====================================================
