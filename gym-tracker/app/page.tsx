@@ -32,21 +32,27 @@ async function Today() {
   const dateLabel = `${WEEKDAY_FULL[dow - 1]}, ${now.getDate()}/${now.getMonth() + 1}`;
 
   const userId = await getCurrentUserId();
-  const plan = await prisma.workoutPlan.findFirst({
-    where: { userId, active: true },
-    orderBy: { createdAt: "desc" },
-    include: {
-      planDays: {
-        where: { dayOfWeek: dow },
-        include: {
-          exercises: {
-            orderBy: { orderIdx: "asc" },
-            include: { library: { select: { slug: true, name: true, nameVi: true, images: true } } },
+
+  // Mỗi lượt đi-về database tốn hàng trăm mili giây, nên gom tối đa vào mỗi lượt.
+  // Mục tiêu tuần không phụ thuộc giáo án → chạy song song ngay từ đầu.
+  const [plan, targets] = await Promise.all([
+    prisma.workoutPlan.findFirst({
+      where: { userId, active: true },
+      orderBy: { createdAt: "desc" },
+      include: {
+        planDays: {
+          where: { dayOfWeek: dow },
+          include: {
+            exercises: {
+              orderBy: { orderIdx: "asc" },
+              include: { library: { select: { slug: true, name: true, nameVi: true, images: true } } },
+            },
           },
         },
       },
-    },
-  });
+    }),
+    getTargets(userId, now),
+  ]);
 
   if (!plan) {
     return (
@@ -70,19 +76,23 @@ async function Today() {
   const day = plan.planDays[0];
   const isRest = !day || day.restDay;
 
-  // Buổi tập hôm nay của ngày này (nếu có): đang dở → "Tiếp tục", xong → "Đã hoàn thành"
-  const weekTarget = (await getTargets(userId, now)).find((t) => t.kind === "SESSIONS_PER_WEEK");
-  const recovery = isRest ? null : await getRecoveryNote(userId, day.muscleGroups, now);
-  const showRecovery = recovery && (recovery.overlap.length > 0 || recovery.shortSleep);
+  const weekTarget = targets.find((t) => t.kind === "SESSIONS_PER_WEEK");
 
-  const todaySession =
+  // Lượt thứ hai: hai thứ này đều cần biết hôm nay tập nhóm cơ nào, nhưng
+  // không cần nhau — nên đi chung một lượt.
+  //   recovery    = nhắc hồi phục (AC-20)
+  //   todaySession = buổi của hôm nay, đang dở → "Tiếp tục", xong → "Đã hoàn thành"
+  const [recovery, todaySession] = await Promise.all([
+    isRest ? null : getRecoveryNote(userId, day.muscleGroups, now),
     day && !isRest
-      ? await prisma.workoutSession.findFirst({
+      ? prisma.workoutSession.findFirst({
           where: { userId, planDayId: day.id, date: todayDateOnly(now) },
           orderBy: { createdAt: "desc" },
           include: { _count: { select: { sets: true } } },
         })
-      : null;
+      : null,
+  ]);
+  const showRecovery = recovery && (recovery.overlap.length > 0 || recovery.shortSleep);
 
   return (
     <>

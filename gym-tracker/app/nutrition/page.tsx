@@ -54,7 +54,9 @@ async function Nutrition({ searchParams }: { searchParams: SearchParams }) {
   const date = new Date(`${dateStr}T00:00:00.000Z`);
 
   const userId = await getCurrentUserId();
-  const [user, lastWeight, daySessions, foods, cal] = await Promise.all([
+  // Gom hết vào MỘT lượt đi-về: mỗi lượt tốn hàng trăm mili giây.
+  // Thư viện món (pickable) đi chung luôn, để mở bottom sheet không cần thêm lượt nào.
+  const [user, lastWeight, daySessions, foods, cal, pickable] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: userId } }),
     prisma.bodyMetric.findFirst({
       where: { userId, weightKg: { not: null }, date: { lte: date } },
@@ -74,6 +76,7 @@ async function Nutrition({ searchParams }: { searchParams: SearchParams }) {
     }),
     getDayFoods(userId, date),
     prisma.dailyCalorie.findUnique({ where: { userId_date: { userId, date } } }),
+    getPickableFoods(userId),
   ]);
 
   const weightKg = lastWeight?.weightKg ?? null;
@@ -102,10 +105,7 @@ async function Nutrition({ searchParams }: { searchParams: SearchParams }) {
         ? "Hôm qua"
         : `${WEEKDAY[date.getUTCDay()]}, ${date.getUTCDate()}/${date.getUTCMonth() + 1}`;
 
-  // Thư viện món gửi kèm trang luôn: mở sheet không cần thêm lượt đi về server nào.
-  // ~100 dòng, vài KB — rẻ hơn nhiều so với một vòng mạng mỗi lần mở.
   const aiOn = isAiConfigured();
-  const pickable = await getPickableFoods(userId);
 
   return (
     <>
