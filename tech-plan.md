@@ -27,7 +27,7 @@ Webapp theo dõi tập gym, mobile-first cho iPhone 13 / 15.
 | 9 | **Personal Records (PR)** | ✅ Xong | R1 |
 | 10 | **Body Measurement** — cân nặng, số đo, **ảnh tiến độ** | 🟡 Thiếu ảnh | **R1** |
 | 11 | **Goal Setting** — mục tiêu cân nặng / mức tạ / số buổi + theo dõi | ✅ Xong (AC-13) | R1 |
-| 12 | **Reminders & Notifications** — nhắc lịch tập, nhắc buổi bỏ lỡ | 🟡 Chỉ có báo hết giờ nghỉ | **R1** |
+| 12 | **Reminders & Notifications** — nhắc lịch tập, nhắc buổi bỏ lỡ | 🟡 Chỉ có báo hết giờ nghỉ | **R2** — cần PWA trước |
 | 13 | **Nutrition / Calorie Log** — ghi món ăn, calo, nước | ✅ Xong (AC-15) — chưa có quét mã vạch | **R1** |
 | 14 | ~~Wearable & Health App Sync~~ | ❌ | **Bỏ khỏi R1** — xem *Ràng buộc kỹ thuật* |
 | 15 | Social Sharing | ❌ | R2 |
@@ -278,10 +278,14 @@ Setup môi trường, lệnh chạy, và các lỗi riêng của Windows: xem **
 | 22 | AI Gym DNA | AC-18 | 2 buổi | nên có vài tuần dữ liệu thật trước |
 | 23 | Ảnh tiến độ | AC-19 | 1 buổi | cần object storage |
 | 24 | (Tuỳ chọn) Dịch hướng dẫn bài tập sang tiếng Việt | — | 1 buổi | |
-| **cuối** | PWA + polish iPhone | AC-11 | 1 buổi | **chặn bởi deploy** |
-| **cuối** | Nhắc nhở + push | AC-12 | 1.5 buổi | **chặn bởi AC-11** |
+| — | PWA + polish iPhone | AC-11 | 1 buổi | **đẩy sang R2** |
+| — | Nhắc nhở + push | AC-12 | 1.5 buổi | **đẩy sang R2** — cần AC-11 |
 
-> **Vì sao AC-11 và AC-12 xuống cuối:** service worker và thông báo đẩy **bắt buộc HTTPS**, nên không làm được khi app còn chạy ở `http://<IP nội bộ>:3000`. Viết code cũng không chạy và không test được.
+> **Cập nhật:** AC-11 và AC-12 đã **đẩy hẳn sang R2**. Deploy xong nên HTTPS không còn là rào cản,
+> nhưng cả hai là tiện lợi chứ không phải chức năng cốt lõi — R1 ưu tiên AI Coach và Gym DNA,
+> hai thứ cần dữ liệu tập thật nên càng bắt đầu sớm càng tốt.
+>
+> **Lý do ban đầu xếp chúng xuống cuối:** service worker và thông báo đẩy **bắt buộc HTTPS**, nên không làm được khi app còn chạy ở `http://<IP nội bộ>:3000`. Viết code cũng không chạy và không test được.
 > Phần giá trị nhất của PWA thì **đã có sẵn**: `appleWebApp.capable` + `viewportFit: cover` trong `app/layout.tsx` khiến "Thêm vào MH chính" chạy toàn màn hình ngay từ bây giờ.
 > Trên iOS còn 2 điểm trừ: không có nút cài đặt (phải tự vào Chia sẻ → Thêm vào MH chính), và service worker lưu đệm dễ sinh lỗi "sửa code rồi app vẫn hiện bản cũ".
 
