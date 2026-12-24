@@ -57,9 +57,11 @@ export function Sheet({ title, backTo, children }: { title: string; backTo: stri
         aria-modal="true"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        /* max-h-full chứ không phải dvh: dvh không biết bàn phím tồn tại.
-           Khung cha đã được đặt bằng đúng vùng nhìn thấy nên cứ bám theo nó. */
-        className="flex max-h-full w-full max-w-[480px] flex-col rounded-t-xl bg-white shadow-xl"
+        /* Chiều cao CỐ ĐỊNH theo khung, không chạy theo nội dung. Trước đây lọc bớt
+           món là sheet co lại — gõ mỗi ký tự nó nhảy một cái, rất khó chịu.
+           Dùng % của khung (khung = vùng nhìn thấy thật) chứ không dùng dvh,
+           vì dvh không biết bàn phím tồn tại. */
+        className="flex h-[92%] w-full max-w-[480px] flex-col rounded-t-xl bg-white shadow-xl"
       >
         <header className="relative flex items-center justify-between border-b border-gray-100 px-4 pb-2 pt-3">
           <span className="absolute left-1/2 top-1.5 h-1 w-10 -translate-x-1/2 rounded-full bg-gray-200" aria-hidden />
@@ -70,7 +72,10 @@ export function Sheet({ title, backTo, children }: { title: string; backTo: stri
             </svg>
           </button>
         </header>
-        <div className="overflow-y-auto overscroll-contain px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">{children}</div>
+        {/* min-h-0 bắt buộc: thiếu nó thì ô cuộn phình theo nội dung thay vì cuộn bên trong */}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
+          {children}
+        </div>
       </div>
     </div>
   );

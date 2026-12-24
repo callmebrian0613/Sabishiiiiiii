@@ -1,33 +1,38 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useState } from "react";
+import { useActionState } from "react";
 import { quickAddFood, type NutritionState } from "@/app/actions/nutrition";
 
 const FIELD = "min-h-11 w-full rounded-lg border border-gray-200 px-3 text-base text-gray-900";
 const LABEL = "mb-1 block text-[13px] font-medium text-gray-700";
 
-/** Ghi nhanh món không có trong thư viện. Chỉ bắt buộc tên + calo; đạm/tinh bột/béo tuỳ chọn. */
-export function QuickAddForm({ date, slot, backTo }: { date: string; slot: string; backTo: string }) {
+/**
+ * Ghi nhanh món không có trong thư viện. Chỉ bắt buộc tên + calo; đạm/tinh bột/béo tuỳ chọn.
+ *
+ * Việc đóng/mở do `FoodPicker` quản lý, không giữ trong này — vì nút mở phải xuất hiện
+ * ngay tại chỗ báo "không tìm thấy món", và phải điền sẵn từ khóa người dùng vừa gõ.
+ */
+export function QuickAddForm({
+  date,
+  slot,
+  backTo,
+  defaultName = "",
+  onCancel,
+}: {
+  date: string;
+  slot: string;
+  backTo: string;
+  /** Điền sẵn tên món — thường là từ khóa vừa tìm không ra */
+  defaultName?: string;
+  onCancel: () => void;
+}) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState(async (prev: NutritionState, fd: FormData) => {
     const res = await quickAddFood(prev, fd);
     if (res?.ok) router.replace(backTo, { scroll: false });
     return res;
   }, null);
-
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="min-h-11 w-full rounded-lg border border-dashed border-gray-300 text-[15px] font-medium text-gray-700"
-      >
-        Không thấy món? Tự nhập
-      </button>
-    );
-  }
 
   return (
     <form action={action} className="space-y-3 rounded-lg border border-gray-200 p-3">
@@ -36,7 +41,15 @@ export function QuickAddForm({ date, slot, backTo }: { date: string; slot: strin
 
       <label className="block">
         <span className={LABEL}>Tên món</span>
-        <input name="name" type="text" autoFocus required className={FIELD} placeholder="Cơm gà xối mỡ" />
+        <input
+          name="name"
+          type="text"
+          defaultValue={defaultName}
+          autoFocus
+          required
+          className={FIELD}
+          placeholder="Cơm gà xối mỡ"
+        />
       </label>
 
       <div className="grid grid-cols-2 gap-3">
@@ -92,7 +105,7 @@ export function QuickAddForm({ date, slot, backTo }: { date: string; slot: strin
         </button>
         <button
           type="button"
-          onClick={() => setOpen(false)}
+          onClick={onCancel}
           className="min-h-11 rounded-lg border border-gray-200 px-4 text-[15px] font-medium text-gray-700"
         >
           Thôi

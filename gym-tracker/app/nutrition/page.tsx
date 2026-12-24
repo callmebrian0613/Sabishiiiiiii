@@ -6,7 +6,6 @@ import { Suspense } from "react";
 import { FoodPicker } from "@/components/nutrition/food-picker";
 import { LoggedRow } from "@/components/nutrition/logged-row";
 import { PhotoEstimate } from "@/components/nutrition/photo-estimate";
-import { QuickAddForm } from "@/components/nutrition/quick-add-form";
 import { Sheet } from "@/components/nutrition/sheet";
 import { WaterCard } from "@/components/nutrition/water-card";
 import { MissingInfo } from "@/components/me/missing-info";
@@ -229,10 +228,9 @@ async function Nutrition({ searchParams }: { searchParams: SearchParams }) {
             </div>
           )}
 
-          {/* Cả thư viện gửi xuống một lần, lọc trong trình duyệt — không nạp lại trang mỗi lần gõ */}
+          {/* Cả thư viện gửi xuống một lần, lọc trong trình duyệt — không nạp lại trang mỗi lần gõ.
+              FoodPicker tự quản lý cả form tự nhập, để nút đó nằm đúng chỗ người dùng cần. */}
           <FoodPicker foods={pickable} date={dateStr} slot={addSlot} backTo={backTo} />
-
-          <QuickAddForm date={dateStr} slot={addSlot} backTo={backTo} />
         </Sheet>
       )}
     </>
