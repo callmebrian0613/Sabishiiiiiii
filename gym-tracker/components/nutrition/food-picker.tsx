@@ -33,23 +33,23 @@ export function FoodPicker({
 
   return (
     <div>
-      <label className="mb-3 block">
-        <span className="sr-only">Tìm món</span>
-        <input
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Tìm món: pho, com tam, uc ga…"
-          autoComplete="off"
-          className="min-h-11 w-full rounded-lg border border-gray-200 px-3 text-base text-gray-900"
-        />
-      </label>
-
-      <p className="mb-2 text-[13px] text-gray-600">
-        {q
-          ? `${hits.length} món khớp`
-          : "Món chú hay ghi gần đây lên trước. Gõ không dấu cũng tìm được."}
-      </p>
+      {/* Dính lại khi cuộn: cuộn xuống xem món mà ô tìm trôi mất thì phải cuộn ngược lên mới sửa được từ khóa */}
+      <div className="sticky top-0 z-10 -mx-4 bg-white px-4 pb-2 pt-1">
+        <label className="block">
+          <span className="sr-only">Tìm món</span>
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Tìm món: pho, com tam, uc ga…"
+            autoComplete="off"
+            className="min-h-11 w-full rounded-lg border border-gray-200 px-3 text-base text-gray-900"
+          />
+        </label>
+        <p className="mt-2 text-[13px] text-gray-600">
+          {q ? `${hits.length} món khớp` : "Món chú hay ghi gần đây lên trước. Gõ không dấu cũng tìm được."}
+        </p>
+      </div>
 
       {shown.length > 0 ? (
         <ul className="mb-3">

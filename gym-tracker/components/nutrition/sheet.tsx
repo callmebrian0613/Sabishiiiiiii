@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 /**
  * Vỏ bottom sheet cho trang ăn uống. Mở/đóng bằng URL để nội dung bên trong
@@ -9,6 +9,7 @@ import { useEffect, type ReactNode } from "react";
  */
 export function Sheet({ title, backTo, children }: { title: string; backTo: string; children: ReactNode }) {
   const router = useRouter();
+  const frameRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -21,16 +22,44 @@ export function Sheet({ title, backTo, children }: { title: string; backTo: stri
     };
   }, [router, backTo]);
 
+  // iOS KHÔNG thu nhỏ vùng của `position: fixed` hay `dvh` khi bàn phím mở ra —
+  // nên đáy bottom sheet (chỗ hiện kết quả tìm món) nằm lọt dưới bàn phím.
+  // `visualViewport` là thứ duy nhất báo đúng vùng còn nhìn thấy; bám theo nó
+  // thì sheet luôn nằm gọn phía trên bàn phím.
+  //
+  // Đặt kích thước thẳng vào DOM thay vì qua state: bàn phím bật/tắt bắn ra rất
+  // nhiều sự kiện resize, re-render mỗi lần là giật.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const frame = frameRef.current;
+    if (!vv || !frame) return; // trình duyệt cũ → giữ nguyên bố cục CSS
+
+    const fit = () => {
+      frame.style.height = `${vv.height}px`;
+      frame.style.top = `${vv.offsetTop}px`;
+      frame.style.bottom = "auto";
+    };
+    fit();
+    vv.addEventListener("resize", fit);
+    vv.addEventListener("scroll", fit);
+    return () => {
+      vv.removeEventListener("resize", fit);
+      vv.removeEventListener("scroll", fit);
+    };
+  }, []);
+
   const close = () => router.replace(backTo, { scroll: false });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-gray-900/40" onClick={close}>
+    <div ref={frameRef} className="fixed inset-0 z-50 flex items-end justify-center bg-gray-900/40" onClick={close}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92dvh] w-full max-w-[480px] flex-col rounded-t-xl bg-white shadow-xl"
+        /* max-h-full chứ không phải dvh: dvh không biết bàn phím tồn tại.
+           Khung cha đã được đặt bằng đúng vùng nhìn thấy nên cứ bám theo nó. */
+        className="flex max-h-full w-full max-w-[480px] flex-col rounded-t-xl bg-white shadow-xl"
       >
         <header className="relative flex items-center justify-between border-b border-gray-100 px-4 pb-2 pt-3">
           <span className="absolute left-1/2 top-1.5 h-1 w-10 -translate-x-1/2 rounded-full bg-gray-200" aria-hidden />
