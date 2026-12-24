@@ -243,8 +243,14 @@ async function main() {
     console.log('✓ Default user ready (chế độ chưa có đăng nhập)');
   }
 
-  // Seed từ free-exercise-db
-  let ok = 0, skip = 0;
+  // Seed từ free-exercise-db.
+  //
+  // `createMany` chứ không phải upsert từng bài: mỗi lượt đi-về database tốn
+  // ~200 ms khi server ở xa, nên 907 lượt = hơn nửa tiếng. Gộp thành MỘT câu
+  // thì xong trong vài giây. Ngữ nghĩa giữ nguyên — các upsert cũ đều là
+  // `update: {}`, tức là bài đã có thì bỏ qua, đúng bằng `skipDuplicates`.
+  let skip = 0;
+  const rows = [];
   for (const ex of all) {
     const kind = CATEGORY_TO_KIND[ex.category];
     if (!kind) { skip++; continue; }
@@ -254,93 +260,83 @@ async function main() {
       .map(m => MUSCLE_MAP[m.toLowerCase()])
       .filter((m): m is MuscleGroup => !!m);
 
-    await prisma.exerciseLibrary.upsert({
-      where: { slug: ex.id },
-      update: {},
-      create: {
-        slug: ex.id,
-        name: ex.name,
-        kind,
-        primaryMuscle: primary,
-        secondaryMuscles: [...new Set(secondary)],
-        level: LEVEL_MAP[ex.level] ?? 'BEGINNER',
-        equipment: EQUIPMENT_MAP[ex.equipment ?? 'other'] ?? 'OTHER',
-        mechanic: ex.mechanic === 'compound' ? Mechanic.COMPOUND
-                : ex.mechanic === 'isolation' ? Mechanic.ISOLATION : null,
-        force: ex.force === 'push' ? Force.PUSH
-             : ex.force === 'pull' ? Force.PULL
-             : ex.force === 'static' ? Force.STATIC : null,
-        category: ex.category,
-        instructions: ex.instructions,
-        instructionsVi: [],
-        images: ex.images.map(p => `${IMAGE_CDN}/${p}`),
-        defaultRestSec: kind === 'STRENGTH' ? defaultRestForMechanic(ex.mechanic) : null,
-      },
+    rows.push({
+      slug: ex.id,
+      name: ex.name,
+      kind,
+      primaryMuscle: primary,
+      secondaryMuscles: [...new Set(secondary)],
+      level: LEVEL_MAP[ex.level] ?? 'BEGINNER',
+      equipment: EQUIPMENT_MAP[ex.equipment ?? 'other'] ?? 'OTHER',
+      mechanic: ex.mechanic === 'compound' ? Mechanic.COMPOUND
+              : ex.mechanic === 'isolation' ? Mechanic.ISOLATION : null,
+      force: ex.force === 'push' ? Force.PUSH
+           : ex.force === 'pull' ? Force.PULL
+           : ex.force === 'static' ? Force.STATIC : null,
+      category: ex.category,
+      instructions: ex.instructions,
+      instructionsVi: [],
+      images: ex.images.map(p => `${IMAGE_CDN}/${p}`),
+      defaultRestSec: kind === 'STRENGTH' ? defaultRestForMechanic(ex.mechanic) : null,
     });
-    ok++;
   }
-  console.log(`✓ Seeded ${ok} exercises from free-exercise-db (skipped ${skip})`);
+  const added = await prisma.exerciseLibrary.createMany({ data: rows, skipDuplicates: true });
+  console.log(`✓ Seeded ${added.count} exercises from free-exercise-db (đã có sẵn ${rows.length - added.count}, bỏ qua ${skip})`);
 
-  // Seed cardio custom
-  for (const c of CARDIO_EXERCISES) {
-    const videoThumb = c.videoUrl
-      ? c.videoUrl.replace(/.*v=([^&]+).*/, 'https://img.youtube.com/vi/$1/hqdefault.jpg')
-      : null;
-    await prisma.exerciseLibrary.upsert({
-      where: { slug: c.slug },
-      update: {},
-      create: {
-        slug: c.slug,
-        name: c.name,
-        nameVi: c.nameVi,
-        kind: 'CARDIO',
-        primaryMuscle: 'CARDIO',
-        secondaryMuscles: [],
-        level: 'BEGINNER',
-        equipment: c.equipment,
-        category: 'cardio',
-        instructions: c.instructions,
-        instructionsVi: c.instructions,  // đã VI sẵn
-        images: videoThumb ? [videoThumb] : [],
-        videoUrl: c.videoUrl,
-        videoThumbUrl: videoThumb,
-        defaultDurationSec: c.defaultDurationSec,
-      },
-    });
-  }
-  console.log(`✓ Seeded ${CARDIO_EXERCISES.length} cardio exercises`);
+  // Thumbnail YouTube từ URL video
+  const thumbOf = (url: string | null | undefined) =>
+    url ? url.replace(/.*v=([^&]+).*/, 'https://img.youtube.com/vi/$1/hqdefault.jpg') : null;
+
+  // Seed cardio custom — cũng gộp một câu, cùng lý do như trên
+  const cardioRows = CARDIO_EXERCISES.map(c => {
+    const videoThumb = thumbOf(c.videoUrl);
+    return {
+      slug: c.slug,
+      name: c.name,
+      nameVi: c.nameVi,
+      kind: 'CARDIO' as const,
+      primaryMuscle: 'CARDIO' as const,
+      secondaryMuscles: [],
+      level: 'BEGINNER' as const,
+      equipment: c.equipment,
+      category: 'cardio',
+      instructions: c.instructions,
+      instructionsVi: c.instructions,  // đã VI sẵn
+      images: videoThumb ? [videoThumb] : [],
+      videoUrl: c.videoUrl,
+      videoThumbUrl: videoThumb,
+      defaultDurationSec: c.defaultDurationSec,
+    };
+  });
+  const cardioAdded = await prisma.exerciseLibrary.createMany({ data: cardioRows, skipDuplicates: true });
+  console.log(`✓ Seeded ${cardioAdded.count} cardio exercises (đã có sẵn ${cardioRows.length - cardioAdded.count})`);
 
   // Seed strength custom
-  for (const s of CUSTOM_STRENGTH_EXERCISES) {
-    const videoThumb = s.videoUrl
-      ? s.videoUrl.replace(/.*v=([^&]+).*/, 'https://img.youtube.com/vi/$1/hqdefault.jpg')
-      : null;
-    await prisma.exerciseLibrary.upsert({
-      where: { slug: s.slug },
-      update: {},
-      create: {
-        slug: s.slug,
-        name: s.name,
-        nameVi: s.nameVi,
-        kind: 'STRENGTH',
-        primaryMuscle: s.primaryMuscle,
-        secondaryMuscles: s.secondaryMuscles,
-        level: 'BEGINNER',
-        equipment: s.equipment,
-        mechanic: s.mechanic,
-        force: s.force,
-        category: 'strength',
-        instructions: s.instructions,
-        instructionsVi: s.instructions,  // đã VI sẵn
-        images: videoThumb ? [videoThumb] : [],
-        videoUrl: s.videoUrl,
-        videoThumbUrl: videoThumb,
-        defaultRestSec: defaultRestForMechanic('compound'),
-        isCustom: true,
-      },
-    });
-  }
-  console.log(`✓ Seeded ${CUSTOM_STRENGTH_EXERCISES.length} custom strength exercises`);
+  const strengthRows = CUSTOM_STRENGTH_EXERCISES.map(s => {
+    const videoThumb = thumbOf(s.videoUrl);
+    return {
+      slug: s.slug,
+      name: s.name,
+      nameVi: s.nameVi,
+      kind: 'STRENGTH' as const,
+      primaryMuscle: s.primaryMuscle,
+      secondaryMuscles: s.secondaryMuscles,
+      level: 'BEGINNER' as const,
+      equipment: s.equipment,
+      mechanic: s.mechanic,
+      force: s.force,
+      category: 'strength',
+      instructions: s.instructions,
+      instructionsVi: s.instructions,  // đã VI sẵn
+      images: videoThumb ? [videoThumb] : [],
+      videoUrl: s.videoUrl,
+      videoThumbUrl: videoThumb,
+      defaultRestSec: defaultRestForMechanic('compound'),
+      isCustom: true,
+    };
+  });
+  const strengthAdded = await prisma.exerciseLibrary.createMany({ data: strengthRows, skipDuplicates: true });
+  console.log(`✓ Seeded ${strengthAdded.count} custom strength exercises (đã có sẵn ${strengthRows.length - strengthAdded.count})`);
 }
 
 main()
