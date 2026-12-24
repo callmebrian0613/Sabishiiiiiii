@@ -20,9 +20,14 @@ export default function ProgressPage({ searchParams }: { searchParams: SearchPar
     <main className="mx-auto max-w-[480px] space-y-4 px-4 pt-4">
       <div className="flex items-baseline justify-between">
         <h1 className="text-base font-semibold text-gray-900">Tiến độ</h1>
-        <Link href="/history" className="text-[13px] font-medium text-primary">
-          Lịch sử tập →
-        </Link>
+        <div className="flex gap-3">
+          <Link href="/progress/dna" className="text-[13px] font-medium text-primary">
+            Gym DNA
+          </Link>
+          <Link href="/history" className="text-[13px] font-medium text-primary">
+            Lịch sử tập →
+          </Link>
+        </div>
       </div>
       <Suspense fallback={<div className="h-[640px] animate-pulse rounded-lg bg-gray-100" aria-hidden />}>
         <Dashboard searchParams={searchParams} />

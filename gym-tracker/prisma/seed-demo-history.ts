@@ -4,10 +4,10 @@
 //   npm run seed:demo                         → 1/12 đến hôm qua (mặc định)
 //   npm run seed:demo -- --from 2026-12-01 --to 2026-12-15
 //   npm run seed:demo -- --clear              → xóa toàn bộ buổi tập demo
-//   npm run seed:demo -- --with-body          → thêm cân nặng / số đo / calo giả cho cùng khoảng ngày
+//   npm run seed:demo -- --with-body          → thêm cân nặng / số đo / calo / giấc ngủ giả cho cùng khoảng ngày
 //   npm run seed:demo -- --with-body --start-weight 66.4   → cân nặng demo bắt đầu từ mức này (mặc định 72.4)
 //   npm run seed:demo -- --clear-body --from 2026-12-01 --to 2026-12-15
-//                                             → xóa MỌI chỉ số cơ thể + calo trong khoảng đó (kể cả dữ liệu thật!)
+//                                             → xóa MỌI chỉ số cơ thể + calo + giấc ngủ trong khoảng đó (kể cả dữ liệu thật!)
 //
 // Mọi buổi tạo ra có isDemo = true → xóa được mà không đụng dữ liệu thật.
 // (Cột `notes` là ghi chú của người dùng — không dùng để đánh dấu demo.)
@@ -120,6 +120,7 @@ async function seedBody(from: string, to: string, trainingDow: Set<number>, star
   const end = utc(to);
   let w = 0;
   let c = 0;
+  let sl = 0;
   for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
     const i = Math.round((d.getTime() - start.getTime()) / 86400000);
     const dow = d.getUTCDay() === 0 ? 7 : d.getUTCDay();
@@ -157,8 +158,32 @@ async function seedBody(from: string, to: string, trainingDow: Set<number>, star
       });
       c++;
     }
+
+    // Giấc ngủ (AC-20). `date` là ngày THỨC DẬY, khớp với cách saveBodyEntry ghi.
+    // Phân bố quanh ~7 giờ, cuối tuần ngủ nhiều hơn, thỉnh thoảng có đêm ngắn —
+    // cần có cả đêm ngắn lẫn đêm đủ thì Gym DNA mới so sánh được hai nhóm.
+    if (rand() < 0.8 && !(await prisma.sleepLog.findUnique({ where: key }))) {
+      const weekend = dow === 6 || dow === 7;
+      const base = weekend ? 480 : 420; // 8h cuối tuần, 7h ngày thường
+      const short = rand() < 0.18; // ~1/5 số đêm ngủ ít
+      const minutes = Math.round(short ? 270 + rand() * 80 : base + (rand() - 0.5) * 80);
+      const wakeMin = 6 * 60 + Math.round(rand() * 60); // dậy 6:00-7:00
+      const bedMin = (wakeMin - minutes + 24 * 60) % (24 * 60);
+      const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+      await prisma.sleepLog.create({
+        data: {
+          userId: USER,
+          date: new Date(d),
+          bedTime: hhmm(bedMin),
+          wakeTime: hhmm(wakeMin),
+          minutes,
+          quality: minutes < 360 ? 2 + Math.round(rand()) : 3 + Math.round(rand() * 2),
+        },
+      });
+      sl++;
+    }
   }
-  console.log(`✓ Chỉ số cơ thể: ${w} ngày cân/đo, ${c} ngày calo (${from} → ${to})`);
+  console.log(`✓ Chỉ số cơ thể: ${w} ngày cân/đo, ${c} ngày calo, ${sl} đêm ngủ (${from} → ${to})`);
 }
 
 async function main() {
@@ -175,11 +200,12 @@ async function main() {
     const to = arg("to");
     if (!from || !to) throw new Error("--clear-body cần --from YYYY-MM-DD --to YYYY-MM-DD (xóa cả dữ liệu thật trong khoảng!)");
     const range = { userId: USER, date: { gte: utc(from), lte: utc(to) } };
-    const [b, k] = await prisma.$transaction([
+    const [b, k, s] = await prisma.$transaction([
       prisma.bodyMetric.deleteMany({ where: range }),
       prisma.dailyCalorie.deleteMany({ where: range }),
+      prisma.sleepLog.deleteMany({ where: range }),
     ]);
-    console.log(`🧹 Đã xóa ${b.count} ngày chỉ số cơ thể, ${k.count} ngày calo (${from} → ${to})`);
+    console.log(`🧹 Đã xóa ${b.count} ngày chỉ số cơ thể, ${k.count} ngày calo, ${s.count} đêm ngủ (${from} → ${to})`);
     return;
   }
 
