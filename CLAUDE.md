@@ -37,6 +37,11 @@ npm run seed:demo -- --clear-body --from YYYY-MM-DD --to YYYY-MM-DD   # xóa M�
   Bẫy: `ANTHROPIC_API_KEY=""` rỗng vẫn thắng profile → xác thực hỏng. Phải xóa hẳn biến đó.
 - npm chặn install scripts mặc định → package mới có postinstall cần `npm install-scripts approve <pkg>`.
 - `prisma generate` lỗi **EPERM** khi dev server đang chạy (Windows khóa query engine DLL) → dừng dev server trước.
+- **Dừng dev server: KHÔNG dùng TaskStop.** Nó chỉ giết tiến trình `npm` bọc ngoài, server Next bên trong vẫn sống và giữ cổng 3000.
+  Lần sau `npm run dev` sẽ báo "Another next dev server is already running" rồi thoát — và test sẽ chạy nhầm vào **server cũ**.
+  Luôn giết theo cổng: `Get-NetTCPConnection -LocalPort 3000 -State Listen` → `Stop-Process -Id <OwningProcess> -Force`, rồi kiểm lại cổng đã trống.
+- **Test HTTP phải dùng `fetch(url, { redirect: "manual" })`.** Mặc định `fetch` đi theo chuyển hướng, nên khi lỡ chạy vào server
+  CÓ auth thì nó lặng lẽ nhận trang `/login` với status 200 — test báo "không tìm thấy nút nào" mà không ai hiểu vì sao.
 - Seed trên Windows: lệnh `prisma.seed` chạy không qua shell → `&&` không hoạt động; dùng npm script (`npm run seed`).
 - Bash tool làm hỏng `\` trong regex của script inline → dùng `String.fromCharCode(92)` hoặc viết file.
 
