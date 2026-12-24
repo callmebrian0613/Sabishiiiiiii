@@ -34,7 +34,7 @@ Webapp theo dõi tập gym, mobile-first cho iPhone 13 / 15.
 | 16 | ~~Data Export (CSV / PDF)~~ | ❌ | **Bỏ khỏi R1** |
 | 17 | **Capture calo through foods** — chụp ảnh món ăn, AI ước tính calo | ✅ Xong (AC-16) — cần credit API | **R1** |
 | 18 | **AI Coach** — tư vấn lộ trình / thực phẩm (UC01), đề xuất buổi tập tiếp theo (UC02) | ❌ Chưa | **R1** |
-| 19 | **AI Gym DNA** — tìm pattern hiệu quả của riêng user (8 vs 12 reps, nghỉ 2 vs 3 phút) | ❌ Chưa | **R1** |
+| 19 | **AI Gym DNA** — tìm pattern hiệu quả của riêng user (8 vs 12 reps, nghỉ 2 vs 3 phút) | ✅ Xong (AC-18) — làm bằng thống kê, không gọi AI | R1 |
 | 20 | **Recovery** — theo dõi giấc ngủ + thời gian hồi phục | ✅ Xong (AC-20) | **R1** |
 | 21 | Tạo nhóm luyện tập | ❌ | R2 |
 | 22 | Nhóm của tôi | ❌ | R2 |
@@ -275,7 +275,7 @@ Setup môi trường, lệnh chạy, và các lỗi riêng của Windows: xem **
 | 19 | Giấc ngủ & hồi phục | AC-20 | 1 buổi | ✅ Xong |
 | 20 | **Deploy Vercel + Supabase** | — | 0.5 buổi | ✅ Xong — sabishiiiiiii.vercel.app, Vercel sin1 + Supabase Tokyo |
 | 21 | AI Coach (UC01 + UC02) | AC-17 | 2 buổi | nên có vài tuần dữ liệu thật trước |
-| 22 | AI Gym DNA | AC-18 | 2 buổi | nên có vài tuần dữ liệu thật trước |
+| 22 | AI Gym DNA | AC-18 | 2 buổi | ✅ Xong — thống kê thuần, hiện "chưa đủ dữ liệu" tới khi có vài tuần tập thật |
 | 23 | Ảnh tiến độ | AC-19 | 1 buổi | cần object storage |
 | 24 | (Tuỳ chọn) Dịch hướng dẫn bài tập sang tiếng Việt | — | 1 buổi | |
 | — | PWA + polish iPhone | AC-11 | 1 buổi | **đẩy sang R2** |
