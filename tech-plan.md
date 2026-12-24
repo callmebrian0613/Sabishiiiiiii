@@ -16,9 +16,9 @@ Webapp theo dõi tập gym, mobile-first cho iPhone 13 / 15.
 
 | # | Feature | Trạng thái | Release |
 |---|---|---|---|
-| 1 | **User Registration & Login** — đăng ký / đăng nhập bằng email hoặc social | ❌ Chưa | **R1** |
+| 1 | **User Registration & Login** — đăng ký / đăng nhập bằng email hoặc social | ✅ Xong (AC-10) — email + mật khẩu, Supabase | R1 |
 | 2 | **User Profile** — chiều cao, cân nặng, tuổi, giới tính, mục tiêu | ✅ Xong | R1 |
-| 3 | **Workout Logging** — set, rep, kg, ghi chú mỗi set | 🟡 Thiếu ô ghi chú | **R1** |
+| 3 | **Workout Logging** — set, rep, kg, ghi chú mỗi set | ✅ Xong (AC-14) | R1 |
 | 4 | **Exercise Library** — theo nhóm cơ, hướng dẫn, ảnh, video | ✅ Xong | R1 |
 | 5 | **Workout Plans / Templates** — tạo, lưu, dùng lại (PPL…) | ✅ Xong | R1 |
 | 6 | **Rest Timer** — tự chạy sau mỗi set | ✅ Xong | R1 |
@@ -26,7 +26,7 @@ Webapp theo dõi tập gym, mobile-first cho iPhone 13 / 15.
 | 8 | **Progress Charts** — khối lượng, volume, tần suất | ✅ Xong | R1 |
 | 9 | **Personal Records (PR)** | ✅ Xong | R1 |
 | 10 | **Body Measurement** — cân nặng, số đo, **ảnh tiến độ** | 🟡 Thiếu ảnh | **R1** |
-| 11 | **Goal Setting** — mục tiêu cân nặng / mức tạ / số buổi + theo dõi | 🟡 Chỉ có loại mục tiêu | **R1** |
+| 11 | **Goal Setting** — mục tiêu cân nặng / mức tạ / số buổi + theo dõi | ✅ Xong (AC-13) | R1 |
 | 12 | **Reminders & Notifications** — nhắc lịch tập, nhắc buổi bỏ lỡ | 🟡 Chỉ có báo hết giờ nghỉ | **R1** |
 | 13 | **Nutrition / Calorie Log** — ghi món ăn, calo, nước | ✅ Xong (AC-15) — chưa có quét mã vạch | **R1** |
 | 14 | ~~Wearable & Health App Sync~~ | ❌ | **Bỏ khỏi R1** — xem *Ràng buộc kỹ thuật* |
@@ -273,7 +273,7 @@ Setup môi trường, lệnh chạy, và các lỗi riêng của Windows: xem **
 | 17 | Nhật ký dinh dưỡng | AC-15 | 2 buổi | ✅ Xong |
 | 18 | Chụp ảnh món ăn → AI calo | AC-16 | 1.5 buổi | ✅ Xong — cần nạp credit API mới chạy |
 | 19 | Giấc ngủ & hồi phục | AC-20 | 1 buổi | ✅ Xong |
-| 20 | **Deploy Vercel + Supabase** | — | 0.5 buổi | ⬅ **việc tiếp theo** |
+| 20 | **Deploy Vercel + Supabase** | — | 0.5 buổi | ✅ Xong — sabishiiiiiii.vercel.app, Vercel sin1 + Supabase Tokyo |
 | 21 | AI Coach (UC01 + UC02) | AC-17 | 2 buổi | nên có vài tuần dữ liệu thật trước |
 | 22 | AI Gym DNA | AC-18 | 2 buổi | nên có vài tuần dữ liệu thật trước |
 | 23 | Ảnh tiến độ | AC-19 | 1 buổi | cần object storage |
