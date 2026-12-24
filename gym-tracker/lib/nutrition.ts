@@ -99,21 +99,37 @@ export async function getKcalByDate(userId: string, from: Date, to: Date) {
 }
 
 /**
- * Tìm món trong thư viện: món riêng của người dùng trước, rồi tới món dùng chung.
- * Không có từ khóa → trả về món hay dùng gần đây để bấm nhanh.
+ * Toàn bộ món người dùng chọn được: món riêng của họ + món dùng chung.
+ * Trả về MỘT LẦN rồi lọc ngay trong trình duyệt — thư viện chỉ cỡ trăm món,
+ * nên lọc tại chỗ là tức thì, thay vì mỗi lần gõ lại nạp lại cả trang.
+ * `limit` là van an toàn phòng khi ai đó tích lũy quá nhiều món riêng.
  */
-export async function searchFoods(userId: string, q: string, limit = 30) {
-  const term = q.trim();
-  if (!term) return recentFoods(userId, limit);
-  const found = await prisma.food.findMany({
-    where: {
-      OR: [{ userId }, { userId: null }],
-      AND: [{ OR: [{ name: { contains: term, mode: "insensitive" } }, { nameEn: { contains: term, mode: "insensitive" } }] }],
-    },
-    orderBy: [{ userId: { sort: "desc", nulls: "last" } }, { name: "asc" }],
+export async function getPickableFoods(userId: string, limit = 500) {
+  const [recentIds, all] = await Promise.all([
+    recentFoodIds(userId),
+    prisma.food.findMany({
+      where: { OR: [{ userId }, { userId: null }] },
+      orderBy: { name: "asc" },
+      take: limit,
+      select: { id: true, name: true, nameEn: true, servingLabel: true, kcal: true, proteinG: true, source: true },
+    }),
+  ]);
+  // Món hay ghi gần đây lên đầu, phần còn lại giữ thứ tự chữ cái
+  const rank = new Map(recentIds.map((id, i) => [id, i]));
+  return all.sort((a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9));
+}
+
+/** Id các món được ghi nhiều nhất trong 30 ngày qua, nhiều nhất trước. */
+async function recentFoodIds(userId: string, limit = 20) {
+  const since = new Date(Date.now() - 30 * 86400000);
+  const top = await prisma.foodLog.groupBy({
+    by: ["foodId"],
+    where: { userId, foodId: { not: null }, createdAt: { gte: since } },
+    _count: { foodId: true },
+    orderBy: { _count: { foodId: "desc" } },
     take: limit,
   });
-  return found;
+  return top.map((t) => t.foodId).filter((id): id is string => id != null);
 }
 
 /** Món được ghi nhiều nhất gần đây (30 ngày), để đỡ phải tìm lại mỗi lần. */

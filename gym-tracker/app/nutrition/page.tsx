@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { FoodPickRow } from "@/components/nutrition/food-pick-row";
+import { FoodPicker } from "@/components/nutrition/food-picker";
 import { LoggedRow } from "@/components/nutrition/logged-row";
 import { PhotoEstimate } from "@/components/nutrition/photo-estimate";
 import { QuickAddForm } from "@/components/nutrition/quick-add-form";
@@ -19,7 +19,7 @@ import {
   MEAL_LABEL,
   MEAL_SLOTS,
   proteinTarget,
-  searchFoods,
+  getPickableFoods,
   totals,
 } from "@/lib/nutrition";
 import { prisma } from "@/lib/prisma";
@@ -113,12 +113,11 @@ async function Nutrition({ searchParams }: { searchParams: SearchParams }) {
 
   const backTo = `/nutrition?d=${dateStr}`;
 
-  // ?add=SLOT mở sheet chọn món; &q= là từ khóa tìm
+  // ?add=SLOT mở sheet chọn món. Việc tìm kiếm làm ở trình duyệt nên không còn ?q=
   const addParam = one(sp.add);
   const addSlot = addParam && isSlot(addParam) ? addParam : null;
-  const q = one(sp.q) ?? "";
   const aiOn = isAiConfigured();
-  const results = addSlot ? await searchFoods(userId, q) : [];
+  const pickable = addSlot ? await getPickableFoods(userId) : [];
 
   return (
     <>
@@ -230,51 +229,8 @@ async function Nutrition({ searchParams }: { searchParams: SearchParams }) {
             </div>
           )}
 
-          <form method="get" action="/nutrition" className="mb-3 flex gap-2">
-            <input type="hidden" name="d" value={dateStr} />
-            <input type="hidden" name="add" value={addSlot} />
-            <label className="flex-1">
-              <span className="sr-only">Tìm món</span>
-              <input
-                name="q"
-                type="search"
-                defaultValue={q}
-                placeholder="Tìm món: phở, cơm, ức gà…"
-                className="min-h-11 w-full rounded-lg border border-gray-200 px-3 text-base text-gray-900"
-              />
-            </label>
-            <button
-              type="submit"
-              className="min-h-11 shrink-0 rounded-lg border border-gray-200 px-4 text-[15px] font-medium text-gray-700"
-            >
-              Tìm
-            </button>
-          </form>
-
-          {!q && <p className="mb-2 text-[13px] text-gray-600">Món chú hay ghi gần đây:</p>}
-
-          {results.length > 0 ? (
-            <ul className="mb-3">
-              {results.map((f) => (
-                <FoodPickRow
-                  key={f.id}
-                  food={{
-                    id: f.id,
-                    name: f.name,
-                    servingLabel: f.servingLabel,
-                    kcal: f.kcal,
-                    proteinG: f.proteinG,
-                    source: f.source,
-                  }}
-                  date={dateStr}
-                  slot={addSlot}
-                  backTo={backTo}
-                />
-              ))}
-            </ul>
-          ) : (
-            <p className="mb-3 text-[14px] text-gray-600">Không tìm thấy món nào khớp “{q}”.</p>
-          )}
+          {/* Cả thư viện gửi xuống một lần, lọc trong trình duyệt — không nạp lại trang mỗi lần gõ */}
+          <FoodPicker foods={pickable} date={dateStr} slot={addSlot} backTo={backTo} />
 
           <QuickAddForm date={dateStr} slot={addSlot} backTo={backTo} />
         </Sheet>

@@ -7,6 +7,8 @@ import { logFood, type NutritionState } from "@/app/actions/nutrition";
 export type FoodOption = {
   id: string;
   name: string;
+  /** Tên tiếng Anh của món seed (vd "Chicken breast") — tìm bằng tên Anh cũng ra */
+  nameEn?: string | null;
   servingLabel: string;
   kcal: number;
   proteinG: number | null;
