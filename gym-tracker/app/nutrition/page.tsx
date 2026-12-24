@@ -1,12 +1,9 @@
-import type { MealSlot } from "@prisma/client";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { FoodPicker } from "@/components/nutrition/food-picker";
+import { AddFoodSheet } from "@/components/nutrition/add-food-sheet";
 import { LoggedRow } from "@/components/nutrition/logged-row";
-import { PhotoEstimate } from "@/components/nutrition/photo-estimate";
-import { Sheet } from "@/components/nutrition/sheet";
 import { WaterCard } from "@/components/nutrition/water-card";
 import { MissingInfo } from "@/components/me/missing-info";
 import { isAiConfigured } from "@/lib/ai/food-vision";
@@ -16,7 +13,6 @@ import {
   getDayFoods,
   MEAL_ICON,
   MEAL_LABEL,
-  MEAL_SLOTS,
   proteinTarget,
   getPickableFoods,
   totals,
@@ -42,10 +38,6 @@ const DAY = 86400000;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const kcal = (v: number) => Math.round(v).toLocaleString("vi-VN");
 const WEEKDAY = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
-
-function isSlot(v: string): v is MealSlot {
-  return (MEAL_SLOTS as readonly string[]).includes(v);
-}
 
 async function Nutrition({ searchParams }: { searchParams: SearchParams }) {
   await connection();
@@ -110,13 +102,10 @@ async function Nutrition({ searchParams }: { searchParams: SearchParams }) {
         ? "Hôm qua"
         : `${WEEKDAY[date.getUTCDay()]}, ${date.getUTCDate()}/${date.getUTCMonth() + 1}`;
 
-  const backTo = `/nutrition?d=${dateStr}`;
-
-  // ?add=SLOT mở sheet chọn món. Việc tìm kiếm làm ở trình duyệt nên không còn ?q=
-  const addParam = one(sp.add);
-  const addSlot = addParam && isSlot(addParam) ? addParam : null;
+  // Thư viện món gửi kèm trang luôn: mở sheet không cần thêm lượt đi về server nào.
+  // ~100 dòng, vài KB — rẻ hơn nhiều so với một vòng mạng mỗi lần mở.
   const aiOn = isAiConfigured();
-  const pickable = addSlot ? await getPickableFoods(userId) : [];
+  const pickable = await getPickableFoods(userId);
 
   return (
     <>
@@ -204,35 +193,20 @@ async function Nutrition({ searchParams }: { searchParams: SearchParams }) {
             </ul>
           )}
 
-          <Link
-            href={`/nutrition?d=${dateStr}&add=${slot}`}
-            scroll={false}
-            className="mt-2 flex min-h-11 items-center text-[14px] font-medium text-primary"
-          >
-            + Thêm món
-          </Link>
+          {/* Sheet mở/đóng bằng state phía client, không qua URL — nên tức thì */}
+          <AddFoodSheet
+            date={dateStr}
+            slot={slot}
+            slotLabel={MEAL_LABEL[slot]}
+            foods={pickable}
+            aiOn={aiOn}
+          />
         </section>
       ))}
 
       <WaterCard date={dateStr} waterMl={cal?.waterMl ?? null} />
 
       <div className="h-16" aria-hidden />
-
-      {/* Sheet chọn món */}
-      {addSlot && (
-        <Sheet title={`Thêm vào ${MEAL_LABEL[addSlot].toLowerCase()}`} backTo={backTo}>
-          {/* Chụp ảnh để AI ước tính (AC-16). Chưa cấu hình API key thì ẩn hẳn. */}
-          {aiOn && (
-            <div className="mb-3 border-b border-gray-100 pb-3">
-              <PhotoEstimate date={dateStr} slot={addSlot} backTo={backTo} />
-            </div>
-          )}
-
-          {/* Cả thư viện gửi xuống một lần, lọc trong trình duyệt — không nạp lại trang mỗi lần gõ.
-              FoodPicker tự quản lý cả form tự nhập, để nút đó nằm đúng chỗ người dùng cần. */}
-          <FoodPicker foods={pickable} date={dateStr} slot={addSlot} backTo={backTo} />
-        </Sheet>
-      )}
     </>
   );
 }

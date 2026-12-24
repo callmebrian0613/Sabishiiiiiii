@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useActionState } from "react";
 import { quickAddFood, type NutritionState } from "@/app/actions/nutrition";
 
@@ -16,21 +15,20 @@ const LABEL = "mb-1 block text-[13px] font-medium text-gray-700";
 export function QuickAddForm({
   date,
   slot,
-  backTo,
   defaultName = "",
   onCancel,
+  onDone,
 }: {
   date: string;
   slot: string;
-  backTo: string;
   /** Điền sẵn tên món — thường là từ khóa vừa tìm không ra */
   defaultName?: string;
   onCancel: () => void;
+  onDone: () => void;
 }) {
-  const router = useRouter();
   const [state, action, pending] = useActionState(async (prev: NutritionState, fd: FormData) => {
     const res = await quickAddFood(prev, fd);
-    if (res?.ok) router.replace(backTo, { scroll: false });
+    if (res?.ok) onDone();
     return res;
   }, null);
 

@@ -22,12 +22,13 @@ export function FoodPicker({
   foods,
   date,
   slot,
-  backTo,
+  onDone,
 }: {
   foods: FoodOption[];
   date: string;
   slot: string;
-  backTo: string;
+  /** Ghi xong một món thì đóng sheet lại */
+  onDone: () => void;
 }) {
   const [q, setQ] = useState("");
   const [manual, setManual] = useState<{ open: boolean; name: string }>({ open: false, name: "" });
@@ -43,7 +44,7 @@ export function FoodPicker({
     return (
       <div className="space-y-3">
         <p className="text-[13px] text-gray-600">Tự nhập món</p>
-        <QuickAddForm date={date} slot={slot} backTo={backTo} defaultName={manual.name} onCancel={closeManual} />
+        <QuickAddForm date={date} slot={slot} defaultName={manual.name} onCancel={closeManual} onDone={onDone} />
       </div>
     );
   }
@@ -82,7 +83,7 @@ export function FoodPicker({
         <>
           <ul>
             {shown.map((f) => (
-              <FoodPickRow key={f.id} food={f} date={date} slot={slot} backTo={backTo} />
+              <FoodPickRow key={f.id} food={f} date={date} slot={slot} onDone={onDone} />
             ))}
           </ul>
           {hits.length > VISIBLE && (

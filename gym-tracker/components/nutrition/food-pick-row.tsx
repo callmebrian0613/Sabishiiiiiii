@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 import { logFood, type NutritionState } from "@/app/actions/nutrition";
 
@@ -19,12 +18,12 @@ export type FoodOption = {
  * Một món trong kết quả tìm kiếm. Bấm vào mở ô nhập số phần ăn ngay tại chỗ
  * (mặc định 1) rồi "Ghi" — không phải nhảy sang màn hình khác.
  */
-export function FoodPickRow({ food, date, slot, backTo }: { food: FoodOption; date: string; slot: string; backTo: string }) {
-  const router = useRouter();
+export function FoodPickRow({ food, date, slot, onDone }: { food: FoodOption; date: string; slot: string; onDone: () => void }) {
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState(async (prev: NutritionState, fd: FormData) => {
     const res = await logFood(prev, fd);
-    if (res?.ok) router.replace(backTo, { scroll: false });
+    // Server Action da revalidatePath nen trang tu cap nhat; chi can dong sheet lai
+    if (res?.ok) onDone();
     return res;
   }, null);
 

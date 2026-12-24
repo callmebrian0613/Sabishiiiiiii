@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useActionState, useRef, useState } from "react";
 import { estimatePhoto, logAiFoods, type PhotoState } from "@/app/actions/food-photo";
 import type { AiFoodItem } from "@/lib/ai/food-vision";
@@ -53,8 +52,7 @@ const BADGE: Record<string, string> = {
   thấp: "bg-warning-bg text-warning",
 };
 
-export function PhotoEstimate({ date, slot, backTo }: { date: string; slot: string; backTo: string }) {
-  const router = useRouter();
+export function PhotoEstimate({ date, slot, onDone }: { date: string; slot: string; onDone: () => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
@@ -67,7 +65,7 @@ export function PhotoEstimate({ date, slot, backTo }: { date: string; slot: stri
   const [state, estimate, estimating] = useActionState(estimatePhoto, null as PhotoState);
   const [saveState, save, saving] = useActionState(async (prev: PhotoState, fd: FormData) => {
     const res = await logAiFoods(prev, fd);
-    if (res && "ok" in res && res.ok) router.replace(backTo, { scroll: false });
+    if (res && "ok" in res && res.ok) onDone();
     return res;
   }, null as PhotoState);
 

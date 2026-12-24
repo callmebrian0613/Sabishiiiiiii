@@ -1,26 +1,28 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 
 /**
- * Vỏ bottom sheet cho trang ăn uống. Mở/đóng bằng URL để nội dung bên trong
- * render ở server (kết quả tìm món) mà không cần gọi API từ client.
+ * Vỏ bottom sheet cho trang ăn uống.
+ *
+ * Đóng/mở là state phía client, KHÔNG phải tham số URL. Trước đây nó nằm ở
+ * query "?add=SLOT", nên mỗi lần mở hay đóng là một lượt đi về server kèm 5 câu
+ * truy vấn sang Supabase — bấm X xong phải chờ cả giây. Nội dung bên trong không
+ * còn cần server render nữa, vì việc tìm món đã chuyển sang lọc tại chỗ.
  */
-export function Sheet({ title, backTo, children }: { title: string; backTo: string; children: ReactNode }) {
-  const router = useRouter();
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const frameRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && router.replace(backTo, { scroll: false });
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = prev;
       window.removeEventListener("keydown", onKey);
     };
-  }, [router, backTo]);
+  }, [onClose]);
 
   // iOS KHÔNG thu nhỏ vùng của `position: fixed` hay `dvh` khi bàn phím mở ra —
   // nên đáy bottom sheet (chỗ hiện kết quả tìm món) nằm lọt dưới bàn phím.
@@ -48,10 +50,8 @@ export function Sheet({ title, backTo, children }: { title: string; backTo: stri
     };
   }, []);
 
-  const close = () => router.replace(backTo, { scroll: false });
-
   return (
-    <div ref={frameRef} className="fixed inset-0 z-50 flex items-end justify-center bg-gray-900/40" onClick={close}>
+    <div ref={frameRef} className="fixed inset-0 z-50 flex items-end justify-center bg-gray-900/40" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
@@ -66,7 +66,7 @@ export function Sheet({ title, backTo, children }: { title: string; backTo: stri
         <header className="relative flex items-center justify-between border-b border-gray-100 px-4 pb-2 pt-3">
           <span className="absolute left-1/2 top-1.5 h-1 w-10 -translate-x-1/2 rounded-full bg-gray-200" aria-hidden />
           <h2 className="text-base font-semibold text-gray-900">{title}</h2>
-          <button type="button" onClick={close} aria-label="Đóng" className="-mr-2 flex size-11 items-center justify-center text-gray-600">
+          <button type="button" onClick={onClose} aria-label="Đóng" className="-mr-2 flex size-11 items-center justify-center text-gray-600">
             <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
               <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
             </svg>
