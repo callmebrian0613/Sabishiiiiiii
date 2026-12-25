@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { createClient } from "@/lib/supabase/server";
 
-export type AuthFormState = { error?: string } | null;
+/** `error` = người dùng làm sai gì đó. `notice` = mọi thứ ổn, chỉ cần báo một việc. */
+export type AuthFormState = { error?: string; notice?: string } | null;
 
 /**
  * Địa chỉ gốc của chính app, lấy từ request đang chạy.
@@ -78,15 +79,16 @@ export async function signUpAction(_prev: AuthFormState, fd: FormData): Promise<
 
   // Không có phiên = Supabase đang bắt xác nhận email.
   //
-  // Với app này thì nên TẮT hẳn xác nhận email: mailer sẵn có của Supabase chỉ gửi
-  // 2 email/giờ và CHỈ tới thành viên của tổ chức, nên email xác nhận sẽ không bao
-  // giờ tới được gia đình hay bạn bè. Muốn giữ xác nhận thì phải nối SMTP riêng.
+  // Người đăng ký KHÔNG cần biết chuyện cấu hình — họ chỉ cần biết phải mở hộp thư.
+  // Phần chỉ dẫn cho người quản trị đi vào log server, không hiện lên màn hình.
   if (!data.session) {
+    console.info(
+      "[auth] Supabase đang bật xác nhận email. Muốn người dùng vào thẳng app thì tắt " +
+        "'Confirm email' ở Authentication → Providers → Email. Lưu ý mailer mặc định của " +
+        "Supabase chỉ gửi được tới thành viên tổ chức — người ngoài sẽ không nhận được thư.",
+    );
     return {
-      error:
-        "Tài khoản đã tạo nhưng Supabase đang yêu cầu xác nhận email. " +
-        "Vào Supabase → Authentication → Providers → Email và tắt “Confirm email”, rồi đăng nhập lại. " +
-        "(Mailer mặc định của Supabase chỉ gửi được tới thành viên tổ chức nên người khác sẽ không nhận được mail.)",
+      notice: "Tài khoản đã tạo. Mở hộp thư để xác nhận email, rồi quay lại đăng nhập. Nhớ xem cả thư rác.",
     };
   }
 

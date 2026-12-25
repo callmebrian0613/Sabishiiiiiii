@@ -89,6 +89,11 @@ export function EmailPasswordForm({ next }: { next?: string }) {
           <p className="rounded-md bg-danger-bg px-3 py-2 text-[13px] leading-relaxed text-danger">{state.error}</p>
         )}
 
+        {/* Không phải lỗi — tài khoản đã tạo, chỉ còn một việc cần làm */}
+        {state?.notice && (
+          <p className="rounded-md bg-info-bg px-3 py-2 text-[13px] leading-relaxed text-info">{state.notice}</p>
+        )}
+
         <button
           disabled={pending}
           className="min-h-12 w-full rounded-md bg-primary text-sm font-semibold text-white active:bg-primary-600 disabled:bg-primary-200"
@@ -97,10 +102,12 @@ export function EmailPasswordForm({ next }: { next?: string }) {
         </button>
       </form>
 
+      {/* Chưa làm chức năng quên mật khẩu. Nói đúng thứ người dùng cần biết và cần làm —
+          tên dịch vụ, bảng điều khiển quản trị là chuyện bên trong, không phải việc của họ. */}
       <p className="text-center text-[11px] leading-relaxed text-gray-500">
-        Chưa có chức năng quên mật khẩu (app chưa nối dịch vụ gửi email).
+        Chưa có chức năng đặt lại mật khẩu.
         <br />
-        Quên thì nhờ người quản trị đặt lại trong Supabase.
+        Quên mật khẩu thì nhắn cho người tạo app giúp bạn.
       </p>
     </div>
   );
