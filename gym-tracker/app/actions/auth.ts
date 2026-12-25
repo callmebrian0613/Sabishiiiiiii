@@ -31,16 +31,39 @@ function safeNext(v: FormDataEntryValue | null): string {
 }
 
 /** Supabase trả lỗi tiếng Anh — đổi sang câu người dùng hiểu được. */
-function viError(message: string): string {
-  const m = message.toLowerCase();
+function viError(err: { message: string; code?: string }): string {
+  const code = err.code ?? "";
+  const m = err.message.toLowerCase();
+
   if (m.includes("invalid login credentials")) return "Email hoặc mật khẩu không đúng";
   if (m.includes("already registered") || m.includes("already been registered")) {
     return "Email này đã có tài khoản — chuyển sang Đăng nhập";
   }
   if (m.includes("password should be at least")) return "Mật khẩu quá ngắn";
   if (m.includes("invalid") && m.includes("email")) return "Email không hợp lệ";
-  if (m.includes("rate limit") || m.includes("too many")) return "Thử lại sau vài phút";
-  return message;
+
+  // Phải tách ba loại giới hạn: thời gian chờ khác nhau hẳn nhau.
+  // Gộp chung thành "thử lại sau vài phút" là nói sai với loại email —
+  // loại đó phải đợi cả tiếng.
+
+  // (a) Phải chờ N giây giữa hai lần gửi cho cùng một người
+  const secs = err.message.match(/after (\d+) seconds?/i);
+  if (secs) {
+    const n = Number(secs[1]);
+    return n >= 60
+      ? `Đợi khoảng ${Math.ceil(n / 60)} phút rồi thử lại.`
+      : `Đợi ${n} giây rồi thử lại.`;
+  }
+
+  // (b) Trần gửi email: 2 email mỗi giờ, không nâng được nếu chưa nối dịch vụ gửi mail riêng
+  if (code === "over_email_send_rate_limit" || (m.includes("email") && m.includes("rate limit"))) {
+    return "Hệ thống chỉ gửi được 2 email xác nhận mỗi giờ. Đợi khoảng một tiếng rồi thử lại.";
+  }
+
+  // (c) Gọi quá nhiều trong thời gian ngắn — cái này mới thật sự là "vài phút"
+  if (m.includes("rate limit") || m.includes("too many")) return "Thao tác quá nhanh. Đợi vài phút rồi thử lại.";
+
+  return err.message;
 }
 
 export async function signInAction(_prev: AuthFormState, fd: FormData): Promise<AuthFormState> {
@@ -50,7 +73,7 @@ export async function signInAction(_prev: AuthFormState, fd: FormData): Promise<
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) return { error: viError(error.message) };
+  if (error) return { error: viError(error) };
 
   await ensureUserRecord();
   redirect(safeNext(fd.get("next"))); // redirect ném lỗi điều hướng — không bọc trong try/catch
@@ -75,7 +98,7 @@ export async function signUpAction(_prev: AuthFormState, fd: FormData): Promise<
       ...(origin && { emailRedirectTo: `${origin}/auth/callback` }),
     },
   });
-  if (error) return { error: viError(error.message) };
+  if (error) return { error: viError(error) };
 
   // Không có phiên = Supabase đang bắt xác nhận email.
   //
@@ -85,7 +108,7 @@ export async function signUpAction(_prev: AuthFormState, fd: FormData): Promise<
     console.info(
       "[auth] Supabase đang bật xác nhận email. Muốn người dùng vào thẳng app thì tắt " +
         "'Confirm email' ở Authentication → Providers → Email. Lưu ý mailer mặc định của " +
-        "Supabase chỉ gửi được tới thành viên tổ chức — người ngoài sẽ không nhận được thư.",
+        "Lưu ý dịch vụ gửi mail sẵn có chỉ cho 2 email/giờ trên mọi gói, không nâng được nếu chưa nối SMTP riêng.",
     );
     return {
       notice: "Tài khoản đã tạo. Mở hộp thư để xác nhận email, rồi quay lại đăng nhập. Nhớ xem cả thư rác.",
