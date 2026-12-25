@@ -17,7 +17,8 @@
     "prod:migrate": "node scripts/with-env.mjs .env.supabase npm run db:deploy",
     "prod:seed": "node scripts/with-env.mjs .env.supabase npm run seed",
     "prod:seed:foods": "node scripts/with-env.mjs .env.supabase npm run seed:foods",
-    "check:env": "node scripts/check-supabase-env.mjs"
+    "check:env": "node scripts/check-supabase-env.mjs",
+    "auth:config": "node scripts/supabase-auth-config.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
