@@ -191,11 +191,12 @@ Bài `force = STATIC` (plank, side bridge…) tuy là STRENGTH nhưng logger dù
 > Không dùng USDA FoodData Central làm nguồn chính: dữ liệu tốt cho nguyên liệu phương Tây nhưng gần như không có món Việt nấu sẵn.
 
 ### AC-16: Chụp ảnh món ăn → AI ước tính calo (feature 17) — ✅ đã làm
-- Chụp / chọn ảnh → Claude API (vision, structured output) → danh sách món + calo + macro
+- Chụp / chọn ảnh → API vision (structured output) → danh sách món + calo + macro
 - Người dùng **sửa được trước khi lưu** (AI chỉ gợi ý, không tự ghi) — đã làm đúng vậy
 - Mỗi món kèm **mức tin cậy** và một câu AI nói rõ nó *không* đoán được gì
 - `FoodLog.source = AI` để sau này phân biệt số máy đoán với số người nhập
-- Cấu hình: `ANTHROPIC_API_KEY` (bắt buộc), `ANTHROPIC_MODEL` (tuỳ chọn, mặc định `claude-opus-5-5`).
+- Cấu hình: `AI_PROVIDER` = `openai` | `anthropic`, cộng key của bên tương ứng.
+  Đổi `OPENAI_BASE_URL` thì đường OpenAI chạy được cả Gemini (có gói miễn phí) hay dịch vụ tương thích khác.
   Không có key → tính năng tự ẩn, phần còn lại chạy bình thường.
 - **Khác kế hoạch ban đầu — không lưu ảnh vào object storage.** Ảnh chỉ tồn tại trong trình duyệt
   lúc nhận diện rồi bỏ. Lý do: lưu ảnh đồ ăn tốn chỗ, tốn tiền, và không dùng lại vào việc gì;

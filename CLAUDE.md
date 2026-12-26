@@ -31,10 +31,16 @@ npm run seed:demo -- --clear-body --from YYYY-MM-DD --to YYYY-MM-DD   # xóa M�
 - **Prisma ghim v6** (`prisma@6`, `@prisma/client@6`). `npm latest` của Prisma đang là 8.x RC — không nâng cấp.
 - **Body của Server Action bị Next chặn ở 1 MB.** Vượt là lỗi 500 thô (không qua được validate của mình).
   Ảnh gửi lên phải thu nhỏ ở client trước (xem `components/nutrition/photo-estimate.tsx`).
-- **Anthropic CLI đã cài**: `%LOCALAPPDATA%\Programs\ant\ant.exe` (v2.24.0), đã thêm vào PATH của User.
-  Xác thực cho AC-16 nhận **cả hai**: `ANTHROPIC_API_KEY` trong `.env`, hoặc profile từ `ant auth login`
-  (`%APPDATA%\Anthropic\credentials\*.json`). Khi deploy thì bắt buộc phải có API key.
-  Bẫy: `ANTHROPIC_API_KEY=""` rỗng vẫn thắng profile → xác thực hỏng. Phải xóa hẳn biến đó.
+- **AC-16 có HAI nhà cung cấp AI**, chọn bằng `AI_PROVIDER` = `openai` | `anthropic` trong `.env`.
+  Prompt + schema dùng chung ở `lib/ai/schema.ts`; mỗi bên một file trong `lib/ai/providers/`;
+  `lib/ai/food-vision.ts` chỉ điều phối. Thêm nhà cung cấp mới = thêm một file cùng hình dạng.
+  Bỏ trống `AI_PROVIDER` thì tự dò, **ưu tiên OpenAI** — vì profile `ant auth login` trên máy này
+  luôn tồn tại kể cả khi tài khoản không có credit API, dò Anthropic trước sẽ chọn trúng cái hỏng.
+  Đổi logic dò ở `activeProvider()` thì phải sửa cả `scripts/ai-models.mjs` cho khớp.
+- **Tiền:** OpenAI và Anthropic đều không có gói miễn phí (tối thiểu $5). Thứ miễn phí thật là
+  **Gemini** — đi qua chính đường OpenAI, chỉ đổi `OPENAI_BASE_URL` + `OPENAI_MODEL` (xem `.env.example`).
+- **Tên model đổi liên tục, model cũ bị khai tử — đừng chép tên từ blog.** `npm run ai:models`
+  hỏi thẳng nhà cung cấp xem key hiện tại gọi được gì.
 - npm chặn install scripts mặc định → package mới có postinstall cần `npm install-scripts approve <pkg>`.
 - `prisma generate` lỗi **EPERM** khi dev server đang chạy (Windows khóa query engine DLL) → dừng dev server trước.
 - **Dừng dev server: KHÔNG dùng TaskStop.** Nó chỉ giết tiến trình `npm` bọc ngoài, server Next bên trong vẫn sống và giữ cổng 3000.

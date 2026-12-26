@@ -18,7 +18,8 @@
     "prod:seed": "node scripts/with-env.mjs .env.supabase npm run seed",
     "prod:seed:foods": "node scripts/with-env.mjs .env.supabase npm run seed:foods",
     "check:env": "node scripts/check-supabase-env.mjs",
-    "auth:config": "node scripts/supabase-auth-config.mjs"
+    "auth:config": "node scripts/supabase-auth-config.mjs",
+    "ai:models": "node scripts/ai-models.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
@@ -26,6 +27,7 @@
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
     "next": "16.5.2",
+    "openai": "^7.82.1",
     "prisma": "^6.19.3",
     "react": "19.3.1",
     "react-body-highlighter": "^2.0.5",
