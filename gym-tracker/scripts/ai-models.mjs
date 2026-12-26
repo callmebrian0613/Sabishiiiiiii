@@ -82,15 +82,22 @@ async function listAnthropic() {
 
 function show(ids) {
   ids.sort();
-  // Model đọc được ảnh mới dùng được cho AC-16. Không API nào nói thẳng model nào nhìn
-  // được ảnh, nên chỉ lọc theo tên — vẫn phải thử mới chắc.
-  const likely = ids.filter(
-    (id) => /^(gpt-5|gpt-4o|gemini|claude)/.test(id) && !/audio|realtime|tts|whisper|embed|image/.test(id),
-  );
-  console.log(`    ${ids.length} model gọi được. Nhiều khả năng đọc được ảnh:\n`);
-  for (const id of likely.slice(0, 15)) console.log(`      ${id}`);
-  if (!likely.length) for (const id of ids.slice(0, 15)) console.log(`      ${id}`);
-  console.log();
+  // Gemini tra id co tien to "models/", OpenAI thi khong. Bo tien to truoc khi loc —
+  // quen chuyen nay la bo loc truot sach, roi roi xuong nhanh "in bua 15 cai dau".
+  const bare = (id) => id.replace(/^models\//, "");
+  // Chi giu model DOC DUOC ANH. Khong API nao noi thang dieu do, nen loc theo ten:
+  // bo cac dong chuyen am thanh / sinh anh / dich truc tiep / dung cu rieng.
+  const likely = ids.filter((id) => {
+    const b = bare(id);
+    if (!/^(gpt-5|gpt-4o|gemini-\d|claude)/.test(b)) return false;
+    return !/(audio|realtime|tts|whisper|embed|image|live|transcribe|computer-use|customtools)/.test(b);
+  });
+  console.log(`    ${ids.length} model goi duoc. Nhieu kha nang doc duoc anh:\n`);
+  const picked = likely.length ? likely : ids;
+  for (const id of picked.slice(0, 15)) console.log(`      ${bare(id)}`);
+  if (picked.length > 15) console.log(`      … con ${picked.length - 15} cai nua`);
+  if (!likely.length) console.log(`    (khong loc duoc theo ten — day la 15 cai dau)`);
+  console.log(`\n    Dat OPENAI_MODEL bang ten KHONG co "models/" dang truoc.\n`);
 }
 
 await listOpenai();

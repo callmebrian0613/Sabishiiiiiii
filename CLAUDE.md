@@ -40,7 +40,13 @@ npm run seed:demo -- --clear-body --from YYYY-MM-DD --to YYYY-MM-DD   # xóa M�
 - **Tiền:** OpenAI và Anthropic đều không có gói miễn phí (tối thiểu $5). Thứ miễn phí thật là
   **Gemini** — đi qua chính đường OpenAI, chỉ đổi `OPENAI_BASE_URL` + `OPENAI_MODEL` (xem `.env.example`).
 - **Tên model đổi liên tục, model cũ bị khai tử — đừng chép tên từ blog.** `npm run ai:models`
-  hỏi thẳng nhà cung cấp xem key hiện tại gọi được gì.
+  hỏi thẳng nhà cung cấp xem key hiện tại gọi được gì. Gemini trả id có tiền tố `models/`;
+  đặt vào `OPENAI_MODEL` thì **bỏ tiền tố đi**.
+  Liệt kê được **không** có nghĩa là gọi được: `gemini-2.5-flash` có trong danh sách nhưng gọi thật trả 404.
+- **Model Gemini chênh nhau hàng trăm lần về tốc độ** (đo 26/12/2026, ảnh 512×512, gọi từ VN):
+  `gemini-3-flash-preview` 2-3,5 s · `gemini-3.1-flash-lite` 1,4-2,1 s · `gemini-3.5-flash` 20-30 s ·
+  `gemini-3.8-flash` 125 s rồi lỗi. Vercel Hobby cho hàm chạy tới 300 s nên không lỗi timeout,
+  nhưng đứng giữa quán chờ 2 phút thì vẫn là hỏng. Đổi model thì đo lại.
 - npm chặn install scripts mặc định → package mới có postinstall cần `npm install-scripts approve <pkg>`.
 - `prisma generate` lỗi **EPERM** khi dev server đang chạy (Windows khóa query engine DLL) → dừng dev server trước.
 - **Dừng dev server: KHÔNG dùng TaskStop.** Nó chỉ giết tiến trình `npm` bọc ngoài, server Next bên trong vẫn sống và giữ cổng 3000.
