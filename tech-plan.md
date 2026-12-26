@@ -7,7 +7,7 @@ Webapp theo dõi tập gym, mobile-first cho iPhone 13 / 15.
 **Người dùng:** chủ yếu cho cá nhân, nhưng **mỗi người (gia đình, bạn bè) có tài khoản riêng** — không phải app một người. Dữ liệu đã tách theo `userId` từ đầu nên không cần đổi mô hình dữ liệu.
 **Các tính năng mạng xã hội / nhóm luyện tập để sang Release 2** (xem bảng dưới).
 
-**Design:** kế thừa VizHIS design system — font Poppins, primary blue `#2771e7`, gray text palette. Chi tiết: `design-system.md`.
+**Design:** kế thừa VizHIS design system — font Poppins, primary blue `#2771e7`, gray text palette. Chi tiết: `02-design-system/design-system.md`.
 **Môi trường dev + quy ước code:** xem `CLAUDE.md` ở gốc repo.
 
 ---

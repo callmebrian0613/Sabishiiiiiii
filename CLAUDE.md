@@ -1,10 +1,54 @@
 For unfamiliar or complex features, research existing open-source projects on GitHub before implementing. Compare their approaches, architecture, licenses, and trade-offs. Choose the most suitable solution for the current project instead of reinventing the wheel.
 
-# Sabishiiiiiii
+# CLAUDE.md — Project memory (root)
 
-Repo cá nhân. Project chính: **`gym-tracker/`** — webapp theo dõi tập gym, mobile-first cho iPhone.
-Tài liệu gốc: `tech-plan.md` (26 tính năng, AC-0…AC-20, roadmap + trạng thái từng bước), `design-system.md` (VizHIS tokens).
-Trả lời người dùng bằng **tiếng Việt**.
+Repo cá nhân **Sabishiiiiiii**. Sản phẩm: **gym-tracker** — webapp theo dõi tập gym, mobile-first cho iPhone.
+Đang chạy thật tại `https://sabishiiiiiii.vercel.app`.
+
+Tài liệu đặc tả nằm trong các thư mục đánh số `00-`…`06-`. Xem `README.md` cho bản đồ đầy đủ.
+
+## Golden rules
+
+1. **Code là nguồn sự thật về cái đang có.** Tài liệu trong `01-`…`06-` **mô tả lại** code, không phải đề bài cho code.
+   Lệch nhau thì sửa tài liệu, trừ khi người dùng nói ngược lại.
+2. **Mã ID bắt buộc.** `US-xxx` (user story), `AC-xx` (acceptance criteria trong `tech-plan.md`), `SCR-xx` (màn hình),
+   `BR-xxx` (business rule), `ADR-xxx` (quyết định kiến trúc). Sửa code đụng tới cái nào thì nhắc ID đó.
+3. **Không bịa sự thật nghiệp vụ.** Thiếu thông tin thì hỏi, đừng suy đoán rồi viết như thật.
+4. **Phân vai.** Claude Code: code, schema, migration, kiểm thử. Claude Desktop: tài liệu BA trong `01-`…`06-`.
+5. **Chỉ dùng design system.** Không hardcode hex, cỡ chữ, khoảng cách — xem mục UI.
+6. **Không làm hỏng dữ liệu thật của người dùng.** Xem mục "Kiểm tra trước khi báo xong".
+7. **Trả lời người dùng bằng tiếng Việt.**
+
+## Where things live
+
+| Cần gì | Ở đâu |
+|---|---|
+| Yêu cầu gốc | `00-input/` |
+| BRD | `01-requirements/01-brd/` |
+| Backlog + 26 user story | `01-requirements/02-product-backlog/` |
+| Business rules, ERD, data dictionary, user flow, ma trận quyền | `01-requirements/03-supplementary/` |
+| Design system (token VizHIS) | `02-design-system/design-system.md` |
+| Danh sách màn hình + mô tả từng màn | `03-ui-prototype/` |
+| Kiến trúc + ADR | `04-system-design/` |
+| **Mã nguồn** | `gym-tracker/` — cố ý **không** nằm trong `05-source-code/`, xem `README.md` |
+| Truy vết + test case | `06-verification/` |
+| 26 tính năng, AC-0…AC-20, roadmap + trạng thái | `tech-plan.md` |
+| Brief cho Claude Desktop (gitignored) | `docs/` |
+| Quy ước riêng của Next.js trong project | `gym-tracker/AGENTS.md` |
+
+## Tech stack (chi tiết + bẫy: xem mục Môi trường)
+
+- **Database:** PostgreSQL + Prisma 6 (ghim, không nâng cấp). Local port 8080; production Supabase (Tokyo).
+- **App:** Next.js 16 App Router, Cache Components bật, Tailwind v4, TypeScript.
+- **Auth:** Supabase email + mật khẩu.
+- **AI (AC-16):** hai nhà cung cấp đổi qua lại bằng `AI_PROVIDER`; Gemini đi qua đường OpenAI.
+- **Deploy:** Vercel Hobby, region Singapore.
+
+## Writing style
+
+- Tài liệu và trả lời: **tiếng Việt**. Tên bảng, cột, enum, route giữ nguyên tiếng Anh như trong code.
+- Bảng Markdown cho thông tin có cấu trúc; Mermaid cho sơ đồ.
+- Nêu đúng trạng thái: xong / đang dở / chưa làm. Đừng viết như thể mọi thứ đã hoàn chỉnh.
 
 ## Lệnh (chạy trong `gym-tracker/`)
 
@@ -14,7 +58,7 @@ npm run build          # next build --webpack
 npx tsc --noEmit       # typecheck
 npx eslint app components lib prisma
 npm run db:migrate     # prisma migrate dev
-npm run db:seed        # exercise library (free-exercise-db) + 5 plan templates
+npm run db:seed        # exercise library (free-exercise-db) + 9 plan templates
 npm run seed:foods     # 81 món Việt (số liệu ƯỚC TÍNH); không ghi đè món đã có
 npm run db:studio
 npm run seed:demo -- --from 2026-12-01 --to 2026-12-15 [--email a@b.c --with-body --start-weight 67]
